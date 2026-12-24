@@ -1,0 +1,65 @@
+{
+ "ok": true,
+ "kind": null,
+ "error": null,
+ "model": "sonnet",
+ "models_used": [
+  "claude-sonnet-5-5"
+ ],
+ "duration_ms": 5433,
+ "duration_api_ms": 5396,
+ "wall_ms": 9421,
+ "usage": {
+  "input_tokens": 2,
+  "cache_creation_input_tokens": 3098,
+  "cache_read_input_tokens": 0,
+  "output_tokens": 708,
+  "output_tokens_details": {
+   "thinking_tokens": 381
+  },
+  "server_tool_use": {
+   "web_search_requests": 0,
+   "web_fetch_requests": 0
+  },
+  "service_tier": "standard",
+  "cache_creation": {
+   "ephemeral_1h_input_tokens": 3098,
+   "ephemeral_5m_input_tokens": 0
+  },
+  "inference_geo": "global",
+  "iterations": [
+   {
+    "input_tokens": 2,
+    "output_tokens": 708,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 3098,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 3098
+    },
+    "type": "message"
+   }
+  ],
+  "speed": "standard",
+  "fallback_credit": null
+ },
+ "estimated_cost_usd_at_api_prices": 0.019476,
+ "answer": {
+  "actions": [
+   {
+    "do": "move",
+    "x": 5,
+    "y": 2
+   },
+   {
+    "do": "mine"
+   },
+   {
+    "do": "mine"
+   }
+  ],
+  "why": "Ore at (5,2) is safe, away from vents, and gives +6 materials for heaters.",
+  "say": "Asha mining ore at (5,2). Suggest Bo build a heater near base, avoid vents (0,5) and (7,6) incl. (8,5) which is adjacent to (7,6).",
+  "notebook": "Day1: base (6,4). Vents (0,5),(7,6). Ore: (5,2),(3,3),(8,5 near vent),(1,5),(7,7). Mining at (5,2). Need heaters first, then air plants, then plant near water."
+ }
+}
