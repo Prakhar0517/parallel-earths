@@ -2,6 +2,8 @@
 
 ![The replay: the frozen map thaws into water and forest while four astronauts work](docs/replay.gif)
 
+Watch the full replay: https://prakhar0517.github.io/parallel-earths/
+
 Four Claude agents (claude-sonnet-5-5) landed on a frozen planet at -40 °C with no oxygen, water or plants, and made it like Earth on day 18 of 40. Nobody died. They built 11 heaters, 6 air plants and 1 shelter, overheated the planet to 28.4 °C on day 15, then took down 8 heaters of their own to bring it back to 19.9 °C.
 
 ## What surprised us
@@ -103,7 +105,27 @@ Playing `planet.py` on from the planet after day 18 with nobody acting and no he
 
 Thinking time is the `duration_ms` that `claude -p` measured for each of the agent's calls, added up. The four agents think at the same time each morning, so together they thought for longer than the game's real time. The agents were never asked how long they took.
 
-## Run it again
+## Play it yourself
+
+1. Watch simple robots play the same planet, for free. No Claude calls are made:
+
+   ```
+   python planet.py
+   ```
+
+2. Play your own game with four Claude agents. Move this game out of the way first, then play and build the replay:
+
+   ```
+   mv run run-original
+   python run_game.py
+   python build_replay.py
+   ```
+
+   Open `docs/index.html` to watch it. Your game replaces this one's replay in that file.
+
+3. For a different planet, change `SEED` (now 1) near the top of `run_game.py` to another number before step 2.
+
+### Technical details
 
 You need Python 3.10 or later and Claude Code (`claude`) signed in. The replay GIF also needs Pillow and Edge or Chrome.
 
