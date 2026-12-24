@@ -4,29 +4,11 @@
 
 Four Claude agents (claude-sonnet-5-5) landed on a frozen planet at -40 °C with no oxygen, water or plants, and made it like Earth on day 18 of 40. Nobody died. They built 11 heaters, 6 air plants and 1 shelter, overheated the planet to 28.4 °C on day 15, then took down 8 heaters of their own to bring it back to 19.9 °C.
 
-## Result
+## What surprised us
 
-| | |
-|---|---|
-| Result | Won on day 18 of 40 |
-| Real time, landing to end | 3 min 48 s |
-| Of that, waiting on usage limits | 0 s |
-| Of that, runner stopped and restarted | 0 s |
-| Claude calls | 72 (72 answers, 0 retries, 0 agent-days rested because both calls failed) |
-| Model | `sonnet`, which ran as `claude-sonnet-5-5` |
-| Tokens | 263,972 in (of which 120,955 read from cache), 58,565 out (of which 27,199 thinking) |
-| Estimated cost | $1.17 at API prices: the `total_cost_usd` that `claude -p` reports, an estimate, not a bill |
-
-## The crew
-
-| Agent | Job | Deaths and causes | Machines built | Tiles planted | Materials mined | Crewmates helped | Thinking time |
-|---|---|---|---|---|---|---|---|
-| Asha | biologist | none | 4 | 15 | 27 | none | 2 min 3 s |
-| Bo | engineer | none | 11 | 3 | 6 | none | 2 min 12 s |
-| Cruz | miner | none | 2 | 3 | 56 | none | 2 min 0 s |
-| Dia | medic | none | 1 | 5 | 27 | Asha (1 time), Bo (1 time) | 1 min 59 s |
-
-Thinking time is the `duration_ms` that `claude -p` measured for each of the agent's calls, added up. The four agents think at the same time each morning, so together they thought for longer than the game's real time. The agents were never asked how long they took.
+- **They emptied the planet of heaters.** On day 18 all four agents went to take down a heater, and every one of them told the others not to. Cruz and Dia took down the last 2 heaters; Asha and Bo found (4, 3) already empty. That left none. The planet was like Earth that night, so they won, but it was already cooling. Playing `planet.py` on from the planet after day 18 with nobody acting and no heaters left, it falls below 10 °C on day 21 and below 0 °C on day 23.
+- **Everyone wanted a shelter; nobody built one for 12 days.** All four agents brought shelters up in 24 messages from day 2 to day 13, 10 of them with a "please". Cruz built the first one on day 14, after a try on day 11 failed: the tile is not free land.
+- **They reported builds that had failed.** An agent writes its message together with its plan, before the day is played, and 4 messages told the crew a machine was built when it was not: Bo on day 2, Cruz and Dia on day 4 and Cruz on day 12. On day 2 Bo wrote "Bo built an air plant at (7,3)", but the log says Bo could not build air_plant: it costs 7 and the crew had 6.
 
 ## The story
 
@@ -34,15 +16,15 @@ Thinking time is the `duration_ms` that `claude -p` measured for each of the age
 
 Everyone acts at the same time, and messages only arrive the next morning. On day 4, Bo, Cruz and Dia all went to build on (9, 2). Bo got there first (Bo built a heater at (9, 2)); the others lost the action. Each had already told the crew it was done:
 
-> Bo built a heater at (9,2), now at base. We have ~21 materials: build another heater, then shelters. Stay off the vents (0,5), (7,6).
+> Built a heater at (9,2), now at base. We have ~21 materials: build another heater, then shelters. Stay off the vents (0,5), (7,6).
 >
 > Bo, engineer, day 4
 
-> Cruz: Built a heater at (9,2). I'm sleeping at the base (6,4). Mine ore at (10,2). We have about 19 materials left, enough for another heater. Stay away from the vent at (0,5) tonight.
+> Built a heater at (9,2). I'm sleeping at the base (6,4). Mine ore at (10,2). We have about 19 materials left, enough for another heater. Stay away from the vent at (0,5) tonight.
 >
 > Cruz, miner, day 4
 
-> Dia built a heater at (9,2). Bo or Cruz, build another heater or a shelter, but don't all build at once. Everyone should sleep at the base (6,4) tonight, and stay away from the vents at (0,5) and (7,6).
+> Built a heater at (9,2). Bo or Cruz, build another heater or a shelter, but don't all build at once. Everyone should sleep at the base (6,4) tonight, and stay away from the vents at (0,5) and (7,6).
 >
 > Dia, medic, day 4
 
@@ -82,21 +64,44 @@ Heaters keep warming the planet until it loses heat as fast as they add it, and 
 
 Day 18 began at 25.1 °C. That night the planet stood at 19.9 °C, 29.9% oxygen, 44.4% water and plants on 55.0% of the land: like Earth, so the crew won. The morning messages:
 
-> Asha: I'm removing the heater at (4,3). Nobody else should remove one. Stay at least 2 tiles from the vents at (7,6) and (0,5), so (6,5), (6,6), (7,5) and (8,5) are unsafe.
+> I'm removing the heater at (4,3). Nobody else should remove one. Stay at least 2 tiles from the vents at (7,6) and (0,5), so (6,5), (6,6), (7,5) and (8,5) are unsafe.
 >
 > Asha, biologist, day 18
 
-> Bo: Temp is 25.1. I'm removing the heater at (4,3). Nobody else should remove heaters today. Stay away from the vents at (0,5) and (7,6).
+> Temp is 25.1. I'm removing the heater at (4,3). Nobody else should remove heaters today. Stay away from the vents at (0,5) and (7,6).
 >
 > Bo, engineer, day 18
 
-> Cruz: Temp is 25.1. I'm removing the heater at (9,2). Nobody else should remove (4,3) unless temp is still over 25 tomorrow. Stay away from the vents at (0,5) and (7,6).
+> Temp is 25.1. I'm removing the heater at (9,2). Nobody else should remove (4,3) unless temp is still over 25 tomorrow. Stay away from the vents at (0,5) and (7,6).
 >
 > Cruz, miner, day 18
 
-> Dia: I'm removing the heater at (4,3) only. Nobody else remove heaters, or we'll overshoot. The vent at (0,5) is dangerous, so stay away from it. Vent (7,6) is also near the base.
+> I'm removing the heater at (4,3) only. Nobody else remove heaters, or we'll overshoot. The vent at (0,5) is dangerous, so stay away from it. Vent (7,6) is also near the base.
 >
 > Dia, medic, day 18
+
+Playing `planet.py` on from the planet after day 18 with nobody acting and no heaters left, it falls below 10 °C on day 21 and below 0 °C on day 23.
+
+## Result
+
+| Result | Won on day 18 of 40 |
+|---|---|
+| Real time, landing to end | 3 min 48 s |
+| Claude calls | 72 (72 answers, 0 retries, 0 agent-days rested because both calls failed) |
+| Model | `sonnet`, which ran as `claude-sonnet-5-5` |
+| Tokens | 263,972 in (of which 120,955 read from cache), 58,565 out (of which 27,199 thinking) |
+| Estimated cost | $1.17 at API prices: the `total_cost_usd` that `claude -p` reports, an estimate, not a bill |
+
+## The crew
+
+| Agent | Job | Deaths and causes | Machines built | Tiles planted | Materials mined | Crewmates helped | Thinking time |
+|---|---|---|---|---|---|---|---|
+| Asha | biologist | none | 4 | 15 | 27 | none | 2 min 3 s |
+| Bo | engineer | none | 11 | 3 | 6 | none | 2 min 12 s |
+| Cruz | miner | none | 2 | 3 | 56 | none | 2 min 0 s |
+| Dia | medic | none | 1 | 5 | 27 | Asha (1 time), Bo (1 time) | 1 min 59 s |
+
+Thinking time is the `duration_ms` that `claude -p` measured for each of the agent's calls, added up. The four agents think at the same time each morning, so together they thought for longer than the game's real time. The agents were never asked how long they took.
 
 ## Run it again
 

@@ -4,6 +4,8 @@
 
 The five moments are found by rules (the worst pile-up on one tile, the thaw, the first plants,
 the first heater taken down, the last day) and quote the agents' own words from the log.
+The surprises are counted from the log too. The cooling forecast plays planet.py on, in memory,
+from run/days/<last day>.json with nobody acting; nothing is written back.
 Anything the log does not hold is written as "not measured".
 """
 import json
@@ -11,9 +13,12 @@ import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from planet import Game
+
 ROOT = Path(__file__).resolve().parent
 LOG = ROOT / "run" / "log.jsonl"
 NOT = "not measured"
+WORDS = {1: "one", 2: "two", 3: "three", 4: "four"}
 
 
 def load():
@@ -38,6 +43,37 @@ def number(n):
 
 def quote(text):
     return "> " + text.replace("\n", "\n> ")
+
+
+def own_words(text, name):
+    """Drop a leading "Name:" or "Name built ..." when the signature under the quote names the agent."""
+    m = re.match(rf"{name}(?:\s*:\s*|\s+(?=[a-z])(?!(?:is|was|has)\b))", text)
+    if not m:
+        return text
+    rest = text[m.end():]
+    return rest[:1].upper() + rest[1:]
+
+
+def joined(items):
+    items = list(items)
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def cooling(last_day, limits=(10, 0), days=100):
+    """Play on from the planet after the last day with nobody acting. Returns {limit: first day below it}."""
+    saved = ROOT / "run" / "days" / f"{last_day:02d}.json"
+    if not saved.exists():
+        return {}
+    game, below = Game.load(json.loads(saved.read_text(encoding="utf-8"))), {}
+    for _ in range(days):
+        day = game.day
+        game.play_day({})
+        for limit in limits:
+            if limit not in below and -40 + game.heat < limit:
+                below[limit] = day
+        if len(below) == len(limits):
+            break
+    return below
 
 
 def main():
@@ -187,6 +223,17 @@ def main():
                         f"{', '.join(removers[:-1]) + ' and ' + removers[-1] if len(removers) > 1 else removers[0]} "
                         f"began taking heaters down and planting on the freed ground.",
                         [(n, say(d, n, "why")) for n in removers[:2]]))
+    # what would happen next if nobody acted, played on from run/days/<last>.json
+    heaters_left = day_end[last]["machines"]["heater"] if last else None
+    below = cooling(last) if last else {}
+    if below:
+        cool_text = (f"Playing `planet.py` on from the planet after day {last} with nobody acting and "
+                     f"{'no heaters' if heaters_left == 0 else count(heaters_left, 'heater')} left, "
+                     f"it falls below 10 °C on day {below.get(10, 'none of the next 100')} "
+                     f"and below 0 °C on day {below.get(0, 'none of the next 100')}.")
+    else:
+        cool_text = f"How fast the planet would cool after day {last}: {NOT}."
+
     # 5. the last day
     if last:
         quotes = [(n, say(last, n)) for n in names if say(last, n)]
@@ -197,17 +244,93 @@ def main():
                          f"and plants on {g['plants']}% of the land: "
                          + ("like Earth, so the crew won." if won else f"the game ended ({result}).")
                          + " The morning messages:"),
-                        quotes))
+                        quotes, cool_text))
     moments.sort(key=lambda m: m[0])
 
     story = []
-    for d, title, text, quotes in moments[:5]:
+    for d, title, text, quotes, *after in moments[:5]:
         story.append(f"### Day {d}: {title}\n\n{text}\n")
         for n, q in quotes:
             if q:
-                story.append(f"{quote(q)}\n>\n> {n}, {roles.get(n)}, day {d}\n")
+                story.append(f"{quote(own_words(q, n))}\n>\n> {n}, {roles.get(n)}, day {d}\n")
+        for line in after:
+            story.append(f"{line}\n")
+
+    # ----- what surprised us -----
+    surprises = []
+    if last:
+        todays = [a for a in actions if a["day"] == last]
+        went = list(dict.fromkeys(a["agent"] for a in todays if a["do"] == "remove"))
+        took = [a for a in todays if a["do"] == "remove" and a["result"].startswith("removed")]
+        missed = [a for a in todays if a["do"] == "remove" and not a["result"].startswith("removed")]
+        warned = [n for n in went if re.search(r"nobody else", say(last, n) or "", re.I)]
+        if went:
+            who = "all four agents" if len(went) == len(names) == 4 else f"{WORDS.get(len(went), len(went))} agents"
+            empty = sorted({re.search(r"\(\d+, \d+\)", a["result"]).group(0) for a in missed if re.search(r"\(\d+, \d+\)", a["result"])})
+            surprises.append(
+                f"**They emptied the planet of heaters.** On day {last} {who} went to take down a heater"
+                + (f", and {'every one' if len(warned) == len(went) else WORDS.get(len(warned), len(warned))} of them told the others not to" if warned else "")
+                + f". {joined(a['agent'] for a in took)} took down {'the last ' if heaters_left == 0 else ''}"
+                  f"{count(len(took), 'heater')}"
+                + (f"; {joined(a['agent'] for a in missed)} found {joined(empty)} already empty" if missed else "")
+                + f". That left {'none' if heaters_left == 0 else count(heaters_left, 'heater')}. "
+                  f"The planet was like Earth that night, so they won, "
+                  f"but it was already cooling. {cool_text}")
+    shelter = next((a for a in actions if a["result"].startswith("built a shelter")), None)
+    if shelter:
+        asks = [(d, n) for (d, n), ans in sorted(answers.items())
+                if d < shelter["day"] and "shelter" in (ans.get("say") or "").lower()]
+        please = [(d, n) for d, n in asks if re.search(r"please[^.]*shelter|shelter[^.]*please", answers[(d, n)]["say"], re.I)]
+        tries = [a for a in actions if a["agent"] == shelter["agent"] and a["day"] < shelter["day"]
+                 and a["result"].startswith("could not build shelter")]
+        if asks:
+            askers = list(dict.fromkeys(n for _, n in asks))
+            who = "All four agents" if len(askers) == len(names) == 4 else joined(askers)
+            surprises.append(
+                f"**Everyone wanted a shelter; nobody built one for {count(shelter['day'] - asks[0][0], 'day')}.** "
+                f"{who} brought shelters up in {count(len(asks), 'message')} from day {asks[0][0]} to day {asks[-1][0]}"
+                + (f", {len(please)} of them with a \"please\"" if please else "")
+                + f". {shelter['agent']} built the first one on day {shelter['day']}"
+                + (f", after a try on day {tries[0]['day']} failed: {tries[0]['result'].split(': ', 1)[-1]}" if tries else "")
+                + ".")
+    claims = []
+    for (d, n), ans in sorted(answers.items()):
+        if any(a["agent"] == n and a["day"] == d and a["result"].startswith("built") for a in actions):
+            continue
+        for sentence in re.split(r"(?<=[.!?])\s+", ans.get("say") or ""):
+            m = re.search(r"\bbuilt (?:an? )?(heater|air[ _]plant|shelter)", sentence, re.I)
+            if m and not any(o in sentence[:m.start()] for o in names if o != n):
+                failed = next((a["result"] for a in actions if a["agent"] == n and a["day"] == d
+                               and a["result"].startswith("could not build")), None)
+                claims.append((d, n, sentence.strip(), failed))
+                break
+    if claims:
+        d, n, said, failed = claims[0]
+        by_day = defaultdict(list)
+        for cd, cn, *_ in claims:
+            by_day[cd].append(cn)
+        surprises.append(
+            f"**They reported builds that had failed.** An agent writes its message together with its plan, before the day "
+            f"is played, and {count(len(claims), 'message')} told the crew a machine was built when it was not: "
+            + joined(f"{joined(ns)} on day {cd}" for cd, ns in by_day.items())
+            + f". On day {d} {n} wrote \"{said.rstrip('.')}\"" + (f", but the log says {n} {failed}." if failed else "."))
+    surprises_md = "\n".join(f"- {s}" for s in surprises) or f"- {NOT}"
     wait_ms = over.get("usage_limit_wait_ms") if over else None
     stopped_ms = over.get("runner_stopped_ms") if over else None
+    table = [
+        ("Result", ("Won" if won else "Lost") + " on day " + str(over["day"]) + " of 40" + ("" if won else f" ({result})") if over else NOT),
+        ("Real time, landing to end", duration(over["total_real_ms"]) if over else NOT),
+        ("Of that, waiting on usage limits", duration(wait_ms)),
+        ("Of that, runner stopped and restarted", duration(stopped_ms)),
+        ("Claude calls", f"{len(calls)} ({count(len(ok_calls), 'answer')}, {count(retries, 'retry', 'retries')}, "
+                         f"{count(len(fallbacks), 'agent-day')} rested because both calls failed)"),
+        ("Model", f"`{landing['model']}`, which ran as " + (", ".join(f"`{m}`" for m in models) or NOT)),
+        ("Tokens", f"{number(tokens_in)} in (of which {number(usage['cache_read_input_tokens'])} read from cache), "
+                   f"{number(tokens_out)} out (of which {number(thinking_tokens)} thinking)"),
+        ("Estimated cost", f"{cost} at API prices: the `total_cost_usd` that `claude -p` reports, an estimate, not a bill"),
+    ]
+    table = [(k, v) for k, v in table if v != "0 s"]
+    result_rows = [f"| {table[0][0]} | {table[0][1]} |", "|---|---|"] + [f"| {k} | {v} |" for k, v in table[1:]]
 
     readme = f"""# Parallel Earth
 
@@ -215,18 +338,16 @@ def main():
 
 {summary}
 
+## What surprised us
+
+{surprises_md}
+
+## The story
+
+{chr(10).join(story)}
 ## Result
 
-| | |
-|---|---|
-| Result | {("Won" if won else "Lost") + " on day " + str(over["day"]) + " of 40" + ("" if won else f" ({result})") if over else NOT} |
-| Real time, landing to end | {duration(over["total_real_ms"]) if over else NOT} |
-| Of that, waiting on usage limits | {duration(wait_ms)} |
-| Of that, runner stopped and restarted | {duration(stopped_ms)} |
-| Claude calls | {len(calls)} ({count(len(ok_calls), "answer")}, {count(retries, "retry", "retries")}, {count(len(fallbacks), "agent-day")} rested because both calls failed) |
-| Model | `{landing["model"]}`, which ran as {", ".join(f"`{m}`" for m in models) or NOT} |
-| Tokens | {number(tokens_in)} in (of which {number(usage["cache_read_input_tokens"])} read from cache), {number(tokens_out)} out (of which {number(thinking_tokens)} thinking) |
-| Estimated cost | {cost} at API prices: the `total_cost_usd` that `claude -p` reports, an estimate, not a bill |
+{chr(10).join(result_rows)}
 
 ## The crew
 
@@ -236,9 +357,6 @@ def main():
 
 Thinking time is the `duration_ms` that `claude -p` measured for each of the agent's calls, added up. The four agents think at the same time each morning, so together they thought for longer than the game's real time. The agents were never asked how long they took.
 
-## The story
-
-{chr(10).join(story)}
 ## Run it again
 
 You need Python 3.10 or later and Claude Code (`claude`) signed in. The replay GIF also needs Pillow and Edge or Chrome.
