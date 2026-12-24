@@ -1,0 +1,828 @@
+{
+ "game": {
+  "seed": 1,
+  "day": 19,
+  "over": "won",
+  "heat": 59.9053096652738,
+  "oxygen": 29.85170215962652,
+  "materials": 32,
+  "base_air": 11,
+  "crew": {
+   "Asha": {
+    "role": "biologist",
+    "x": 4,
+    "y": 3,
+    "health": 100,
+    "air": 8,
+    "lives": 2,
+    "alive": true,
+    "back_on": null,
+    "notebook": "Day 18: Temp 25.1, O2 27, water 44.4, plants 50%. All four goals are nearly met. I removed the heater at (4,3). One heater is left, at (9,2). Vents (0,5) and (7,6). Base (6,4). Don't build heaters. If temp is still above 25, consider removing (9,2). If it drops below 10, rebuild one. Air isn't used while O2 is 18+.",
+    "deaths": []
+   },
+   "Bo": {
+    "role": "engineer",
+    "x": 4,
+    "y": 3,
+    "health": 100,
+    "air": 10,
+    "lives": 2,
+    "alive": true,
+    "back_on": null,
+    "notebook": "Day 18: temp 25.1, O2 27, water 44, plants 50%. Heaters left (9,2), (4,3). I removed (4,3) today. If temp is under 10, rebuild a heater. If it is still over 25, remove (9,2). Vents (0,5), (7,6). Shelter (9,5). Base (6,4).",
+    "deaths": []
+   },
+   "Cruz": {
+    "role": "miner",
+    "x": 9,
+    "y": 2,
+    "health": 90,
+    "air": 7,
+    "lives": 2,
+    "alive": true,
+    "back_on": null,
+    "notebook": "Day 18: temp 25.1, O2 27, water 44.4, plants 50. Only heaters left: (9,2) and (4,3). I removed (9,2). Keep (4,3) unless temp is still over 25. Shelter (9,5). Vents (0,5), (7,6). Ore at (10,2), (7,7), (3,3), (1,5). Base air is low (11).",
+    "deaths": []
+   },
+   "Dia": {
+    "role": "medic",
+    "x": 4,
+    "y": 3,
+    "health": 100,
+    "air": 5,
+    "lives": 2,
+    "alive": true,
+    "back_on": null,
+    "notebook": "Day18: O2 27, water 44%, plants 50%, temp 25.1. Removed heater (4,3) and planted there. One heater is left at (9,2). Keep the temp at 10-25 and don't remove more unless it's still above 25. Base (6,4). Vents (0,5),(7,6). Shelter (9,5). All goals are nearly met, so hold steady.",
+    "deaths": []
+   }
+  },
+  "news": [
+   "Cruz removed the heater at (9, 2)",
+   "Dia removed the heater at (4, 3)",
+   "Asha found no machine to remove at (4, 3)",
+   "Bo found no machine to remove at (4, 3)",
+   "Dia planted 1 tile at (4, 3)"
+  ],
+  "messages": [
+   "Asha: Asha: I'm removing the heater at (4,3). Nobody else should remove one. Stay at least 2 tiles from the vents at (7,6) and (0,5), so (6,5), (6,6), (7,5) and (8,5) are unsafe.",
+   "Bo: Bo: Temp is 25.1. I'm removing the heater at (4,3). Nobody else should remove heaters today. Stay away from the vents at (0,5) and (7,6).",
+   "Cruz: Cruz: Temp is 25.1. I'm removing the heater at (9,2). Nobody else should remove (4,3) unless temp is still over 25 tomorrow. Stay away from the vents at (0,5) and (7,6).",
+   "Dia: Dia: I'm removing the heater at (4,3) only. Nobody else remove heaters, or we'll overshoot. The vent at (0,5) is dangerous, so stay away from it. Vent (7,6) is also near the base."
+  ],
+  "steps": [
+   {
+    "action": 1,
+    "name": "Cruz",
+    "do": "move",
+    "x": 9,
+    "y": 2,
+    "result": "ok"
+   },
+   {
+    "action": 1,
+    "name": "Dia",
+    "do": "move",
+    "x": 4,
+    "y": 3,
+    "result": "ok"
+   },
+   {
+    "action": 1,
+    "name": "Asha",
+    "do": "move",
+    "x": 4,
+    "y": 3,
+    "result": "ok"
+   },
+   {
+    "action": 1,
+    "name": "Bo",
+    "do": "move",
+    "x": 4,
+    "y": 3,
+    "result": "ok"
+   },
+   {
+    "action": 2,
+    "name": "Cruz",
+    "do": "remove",
+    "x": 9,
+    "y": 2,
+    "result": "removed the heater at (9, 2)"
+   },
+   {
+    "action": 2,
+    "name": "Dia",
+    "do": "remove",
+    "x": 4,
+    "y": 3,
+    "result": "removed the heater at (4, 3)"
+   },
+   {
+    "action": 2,
+    "name": "Asha",
+    "do": "remove",
+    "x": 4,
+    "y": 3,
+    "result": "found no machine to remove at (4, 3)"
+   },
+   {
+    "action": 2,
+    "name": "Bo",
+    "do": "remove",
+    "x": 4,
+    "y": 3,
+    "result": "found no machine to remove at (4, 3)"
+   },
+   {
+    "action": 3,
+    "name": "Cruz",
+    "do": "rest",
+    "x": 9,
+    "y": 2,
+    "result": "ok"
+   },
+   {
+    "action": 3,
+    "name": "Dia",
+    "do": "plant",
+    "x": 4,
+    "y": 3,
+    "result": "planted 1 tile at (4, 3)"
+   },
+   {
+    "action": 3,
+    "name": "Asha",
+    "do": "wait",
+    "x": 4,
+    "y": 3,
+    "result": "ok"
+   },
+   {
+    "action": 3,
+    "name": "Bo",
+    "do": "wait",
+    "x": 4,
+    "y": 3,
+    "result": "ok"
+   }
+  ],
+  "tiles": {
+   "0,0": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "1,0": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "2,0": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "3,0": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "4,0": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "5,0": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "6,0": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "7,0": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "8,0": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "9,0": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "10,0": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "11,0": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "0,1": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "1,1": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "2,1": {
+    "land": "bare",
+    "machine": null,
+    "plant": 2,
+    "clock": 0
+   },
+   "3,1": {
+    "land": "bare",
+    "machine": null,
+    "plant": 2,
+    "clock": 1
+   },
+   "4,1": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "5,1": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "6,1": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "7,1": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "8,1": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "9,1": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "10,1": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "11,1": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "0,2": {
+    "land": "bare",
+    "machine": null,
+    "plant": 2,
+    "clock": 0
+   },
+   "1,2": {
+    "land": "bare",
+    "machine": null,
+    "plant": 3,
+    "clock": 1
+   },
+   "2,2": {
+    "land": "bare",
+    "machine": null,
+    "plant": 3,
+    "clock": 1
+   },
+   "3,2": {
+    "land": "bare",
+    "machine": null,
+    "plant": 3,
+    "clock": 1
+   },
+   "4,2": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "5,2": {
+    "land": "ore",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "6,2": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "7,2": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "8,2": {
+    "land": "bare",
+    "machine": null,
+    "plant": 2,
+    "clock": 2
+   },
+   "9,2": {
+    "land": "ore",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "10,2": {
+    "land": "ore",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "11,2": {
+    "land": "bare",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "0,3": {
+    "land": "bare",
+    "machine": null,
+    "plant": 1,
+    "clock": 1
+   },
+   "1,3": {
+    "land": "bare",
+    "machine": null,
+    "plant": 3,
+    "clock": 0
+   },
+   "2,3": {
+    "land": "bare",
+    "machine": null,
+    "plant": 3,
+    "clock": 2
+   },
+   "3,3": {
+    "land": "ore",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "4,3": {
+    "land": "bare",
+    "machine": null,
+    "plant": 1,
+    "clock": 1
+   },
+   "5,3": {
+    "land": "bare",
+    "machine": "air_plant",
+    "plant": 0,
+    "clock": 0
+   },
+   "6,3": {
+    "land": "bare",
+    "machine": null,
+    "plant": 2,
+    "clock": 1
+   },
+   "7,3": {
+    "land": "bare",
+    "machine": "air_plant",
+    "plant": 0,
+    "clock": 0
+   },
+   "8,3": {
+    "land": "bare",
+    "machine": "air_plant",
+    "plant": 0,
+    "clock": 0
+   },
+   "9,3": {
+    "land": "bare",
+    "machine": "air_plant",
+    "plant": 0,
+    "clock": 0
+   },
+   "10,3": {
+    "land": "bare",
+    "machine": "air_plant",
+    "plant": 0,
+    "clock": 0
+   },
+   "11,3": {
+    "land": "bare",
+    "machine": null,
+    "plant": 1,
+    "clock": 0
+   },
+   "0,4": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "1,4": {
+    "land": "bare",
+    "machine": null,
+    "plant": 2,
+    "clock": 2
+   },
+   "2,4": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "3,4": {
+    "land": "bare",
+    "machine": null,
+    "plant": 3,
+    "clock": 2
+   },
+   "4,4": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "5,4": {
+    "land": "bare",
+    "machine": null,
+    "plant": 2,
+    "clock": 0
+   },
+   "6,4": {
+    "land": "bare",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "7,4": {
+    "land": "bare",
+    "machine": null,
+    "plant": 1,
+    "clock": 2
+   },
+   "8,4": {
+    "land": "bare",
+    "machine": "air_plant",
+    "plant": 0,
+    "clock": 0
+   },
+   "9,4": {
+    "land": "bare",
+    "machine": null,
+    "plant": 2,
+    "clock": 0
+   },
+   "10,4": {
+    "land": "bare",
+    "machine": null,
+    "plant": 2,
+    "clock": 1
+   },
+   "11,4": {
+    "land": "bare",
+    "machine": null,
+    "plant": 1,
+    "clock": 2
+   },
+   "0,5": {
+    "land": "vent",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "1,5": {
+    "land": "ore",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "2,5": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "3,5": {
+    "land": "bare",
+    "machine": null,
+    "plant": 3,
+    "clock": 2
+   },
+   "4,5": {
+    "land": "bare",
+    "machine": null,
+    "plant": 1,
+    "clock": 2
+   },
+   "5,5": {
+    "land": "bare",
+    "machine": null,
+    "plant": 2,
+    "clock": 0
+   },
+   "6,5": {
+    "land": "bare",
+    "machine": null,
+    "plant": 1,
+    "clock": 2
+   },
+   "7,5": {
+    "land": "bare",
+    "machine": null,
+    "plant": 1,
+    "clock": 2
+   },
+   "8,5": {
+    "land": "ore",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "9,5": {
+    "land": "bare",
+    "machine": "shelter",
+    "plant": 0,
+    "clock": 0
+   },
+   "10,5": {
+    "land": "bare",
+    "machine": null,
+    "plant": 2,
+    "clock": 1
+   },
+   "11,5": {
+    "land": "bare",
+    "machine": null,
+    "plant": 2,
+    "clock": 0
+   },
+   "0,6": {
+    "land": "bare",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "1,6": {
+    "land": "bare",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "2,6": {
+    "land": "bare",
+    "machine": null,
+    "plant": 2,
+    "clock": 2
+   },
+   "3,6": {
+    "land": "bare",
+    "machine": null,
+    "plant": 2,
+    "clock": 2
+   },
+   "4,6": {
+    "land": "bare",
+    "machine": null,
+    "plant": 2,
+    "clock": 2
+   },
+   "5,6": {
+    "land": "bare",
+    "machine": null,
+    "plant": 2,
+    "clock": 1
+   },
+   "6,6": {
+    "land": "bare",
+    "machine": null,
+    "plant": 2,
+    "clock": 1
+   },
+   "7,6": {
+    "land": "vent",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "8,6": {
+    "land": "bare",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "9,6": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "10,6": {
+    "land": "bare",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "11,6": {
+    "land": "bare",
+    "machine": null,
+    "plant": 1,
+    "clock": 0
+   },
+   "0,7": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "1,7": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "2,7": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "3,7": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "4,7": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "5,7": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "6,7": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "7,7": {
+    "land": "ore",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "8,7": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "9,7": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "10,7": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "11,7": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "0,8": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "1,8": {
+    "land": "ore",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "2,8": {
+    "land": "bare",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "3,8": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "4,8": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "5,8": {
+    "land": "ore",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "6,8": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "7,8": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "8,8": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "9,8": {
+    "land": "water",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "10,8": {
+    "land": "bare",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   },
+   "11,8": {
+    "land": "ore",
+    "machine": null,
+    "plant": 0,
+    "clock": 0
+   }
+  }
+ },
+ "meta": {
+  "landed_at": 1798120345.9668493,
+  "usage_limit_wait_ms": 0,
+  "runner_stopped_ms": 0,
+  "stopped_for": "over"
+ }
+}

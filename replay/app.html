@@ -1,0 +1,892 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parallel Earth replay</title>
+<style>
+:root {
+  --mist: #DCE5EA;
+  --snow: #F6F9FA;
+  --ink: #1F2B34;
+  --stone: #5E6E78;
+  --line: #C5D2D9;
+  --board: #24323C;
+  --temp: #E4572E;
+  --oxy: #2BA8C9;
+  --water: #2F6FA3;
+  --plant: #4E9F3D;
+  --display: "Bahnschrift", "DIN Alternate", "DIN Condensed", "Barlow Semi Condensed", "Arial Narrow", sans-serif;
+  --text: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--mist); color: var(--ink); font: 15px/1.5 var(--text); }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 22px 16px 40px; }
+header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 24px; margin-bottom: 16px; }
+h1 { font-family: var(--display); font-weight: 700; font-size: clamp(32px, 5vw, 50px); line-height: 1; margin: 0; letter-spacing: -0.01em; }
+.lede { margin: 8px 0 0; color: var(--stone); max-width: 62ch; }
+.result { font-family: var(--display); font-size: 19px; padding: 7px 14px; border-radius: 999px; background: var(--ink); color: var(--snow); white-space: nowrap; }
+.result.won { background: var(--plant); }
+.stage { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto auto 1fr;
+         grid-template-areas: "board side" "controls side" "feed side"; gap: 14px 20px; align-items: start; }
+.board { grid-area: board; position: relative; background: var(--board); border-radius: 16px; padding: 10px; }
+.controls { grid-area: controls; }
+aside { grid-area: side; }
+.feedpanel { grid-area: feed; }
+canvas { display: block; width: 100%; border-radius: 8px; }
+.banner { position: absolute; left: 0; right: 0; top: 9%; text-align: center; pointer-events: none; padding: 0 16px; }
+.banner b { display: inline-block; font-family: var(--display); font-weight: 700; font-size: clamp(24px, 4.4vw, 46px); line-height: 1.05; color: #fff; text-shadow: 0 2px 14px rgba(0,0,0,.55); }
+.banner span { display: block; margin: 6px auto 0; max-width: 46ch; font-size: clamp(13px, 1.6vw, 16px); color: #fff; text-shadow: 0 1px 8px rgba(0,0,0,.7); }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--oxy); outline-offset: 2px; }
+.play { width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--ink); color: var(--snow); display: grid; place-items: center; }
+.play svg { width: 18px; height: 18px; fill: currentColor; }
+.speed { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--snow); }
+.speed button { border: 0; background: none; padding: 6px 10px; font-family: var(--display); font-size: 15px; min-width: 40px; }
+.speed button[aria-pressed="true"] { background: var(--ink); color: var(--snow); }
+.dayctl { flex: 1 1 260px; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.dayctl label { font-family: var(--display); font-size: 17px; white-space: nowrap; min-width: 82px; }
+.dayctl input { flex: 1; min-width: 0; accent-color: var(--ink); }
+.step { border: 1px solid var(--line); background: var(--snow); border-radius: 8px; padding: 5px 10px; font-family: var(--display); }
+aside { display: grid; gap: 14px; }
+.panel { background: var(--snow); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.clock { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.clock .day { font-family: var(--display); font-size: 30px; font-weight: 700; line-height: 1; }
+.clock .phase { color: var(--stone); }
+.forecast { margin: 8px 0 0; font-size: 14px; color: var(--stone); }
+.gauges { display: grid; gap: 12px; margin-top: 14px; }
+.gauge .top { display: flex; justify-content: space-between; font-size: 14px; }
+.gauge .top strong { font-family: var(--display); font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.track { position: relative; height: 12px; border-radius: 999px; background: #E3EAEE; overflow: hidden; margin-top: 4px; }
+.track .goal { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, rgba(31,43,52,.14) 0 4px, transparent 4px 8px); }
+.track .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; transition: width .45s ease; }
+.gauge .met { color: var(--plant); font-weight: 600; }
+.crew { display: grid; gap: 10px; }
+.who { display: grid; grid-template-columns: 14px 1fr auto; gap: 2px 10px; align-items: center; }
+.who .dot { width: 14px; height: 14px; border-radius: 50%; }
+.who .name { font-weight: 650; }
+.who .name small { font-weight: 400; color: var(--stone); font-size: 13px; margin-left: 4px; }
+.who .lives { font-size: 13px; color: var(--stone); white-space: nowrap; }
+.who .bars { grid-column: 2 / 4; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; font-size: 12px; color: var(--stone); font-variant-numeric: tabular-nums; }
+.mini { height: 6px; border-radius: 999px; background: #E3EAEE; overflow: hidden; }
+.mini i { display: block; height: 100%; border-radius: 999px; }
+.who .doing { grid-column: 2 / 4; font-size: 13px; color: var(--stone); min-height: 1.4em; }
+.who.dead .name, .who.dead .bars { opacity: .45; }
+.feed { max-height: 330px; overflow-y: auto; padding-right: 4px; display: grid; gap: 8px; align-content: start; }
+.feed p { margin: 0; font-size: 14px; }
+.feed .dayline { font-family: var(--display); font-size: 18px; font-weight: 700; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.feed .dayline:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+.feed .dayline small { display: block; font-family: var(--text); font-weight: 400; font-size: 13px; color: var(--stone); }
+.feed .tag { font-weight: 650; }
+.feed .why { color: var(--stone); font-style: italic; }
+.feed .say { border-left: 3px solid; padding-left: 9px; }
+.feed .alarm { color: #B3261E; font-weight: 600; }
+.feed .good { color: #2F6B27; font-weight: 600; }
+.feed .muted { color: var(--stone); }
+footer { margin-top: 26px; color: var(--stone); font-size: 13px; }
+body.gif .lede, body.gif .controls, body.gif .feedpanel, body.gif footer { display: none; }
+body.gif .stage { grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto; grid-template-areas: "board side"; }
+body.gif .wrap { padding-bottom: 16px; }
+@media (max-width: 900px) {
+  .stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "board" "controls" "side" "feed"; }
+  .feed { max-height: 380px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .track .fill { transition: none; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Parallel Earth</h1>
+      <p class="lede">Four Claude agents land on a planet that froze before life began. They have 40 days to make it like Earth. Every move below is replayed from the game's own log.</p>
+    </div>
+    <div class="result" id="result"></div>
+  </header>
+  <div class="stage">
+    <div class="board">
+      <canvas id="map" aria-label="Map of the planet with the crew"></canvas>
+      <div class="banner" id="banner" aria-live="polite"><b></b><span></span></div>
+    </div>
+    <div class="controls">
+      <button class="play" id="play" aria-label="Pause"></button>
+      <div class="speed" id="speed" role="group" aria-label="Speed"></div>
+      <div class="dayctl">
+        <button class="step" id="prev" aria-label="Previous day">&lsaquo;</button>
+        <label for="slider" id="daylabel">Day 1</label>
+        <input type="range" id="slider" min="1" max="1" value="1">
+        <button class="step" id="next" aria-label="Next day">&rsaquo;</button>
+      </div>
+    </div>
+    <aside>
+      <section class="panel">
+        <div class="clock"><span class="day" id="day">Day 1</span><span class="phase" id="phase"></span></div>
+        <p class="forecast" id="forecast"></p>
+        <div class="gauges" id="gauges"></div>
+      </section>
+      <section class="panel crew" id="crew" aria-label="Crew"></section>
+    </aside>
+    <section class="panel feedpanel">
+      <div class="feed" id="feed" aria-label="What the crew said and did"></div>
+    </section>
+  </div>
+  <footer>Plans and messages are the agents' own words. Times are measured by the program that ran the game.</footer>
+</div>
+<script id="data" type="application/json">/*REPLAY_DATA*/{}</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("data").textContent);
+const NAMES = D.names, ROLES = D.roles, BASE = D.base;
+const COLORS = ["#2A9D8F", "#F4A259", "#7B61FF", "#E5487D"];
+const COLS = 12, ROWS = 9, GUT = 0.95;
+const BANDS = { north: [0, 2], middle: [3, 5], south: [6, 8] };
+const params = new URLSearchParams(location.search);
+const STILL = params.has("still");
+const REDUCE = matchMedia("(prefers-reduced-motion: reduce)").matches;
+if (params.has("gif")) document.body.classList.add("gif");
+
+// ---------- the timeline: one beat per moment the page shows ----------
+const clone = s => ({ tiles: s.tiles.slice(), crew: s.crew.map(c => c.slice()), heat: s.heat, oxygen: s.oxygen,
+                      materials: s.materials, graves: s.graves.slice() });
+const beats = [], feed = [], dayStart = {};
+let cur = { tiles: D.start.tiles.slice(), crew: D.start.crew.map(c => c.slice()), heat: D.start.heat,
+            oxygen: D.start.oxygen, materials: D.start.materials, graves: [] };
+const add = b => { b.index = beats.length; beats.push(b); return b; };
+const note = (b, kind, text, n, extra) => feed.push({ beat: b.index, kind, text, n, extra });
+const FAIL = /^(could not|found nothing|found no |tried to|found the base)/;
+const temp = heat => -40 + heat;
+
+function bury(before, after, day, used) {
+  const died = [];
+  after.crew.forEach((c, n) => {
+    if (before.crew[n][5] && !c[5]) {
+      const i = day.deaths.findIndex((d, j) => d.n === n && !used.has(j));
+      const d = i >= 0 ? day.deaths[i] : { n, cause: "died", at: [c[0], c[1]], lives_left: c[4], respawns_on: null };
+      if (i >= 0) used.add(i);
+      after.graves.push({ n, x: d.at[0], y: d.at[1], final: !d.lives_left, day: day.d });
+      died.push(d);
+    }
+  });
+  return died;
+}
+function deathText(d) {
+  return `${NAMES[d.n]} died at (${d.at[0]}, ${d.at[1]}): ${d.cause}. ` +
+         (d.respawns_on ? `Back on day ${d.respawns_on}.` : "Gone for good.");
+}
+
+let respawnNext = [];
+for (const day of D.days) {
+  const used = new Set();
+  const m = add({ day: day.d, kind: "morning", dur: 2.4, before: clone(cur), after: clone(cur), talk: day.talk,
+                  forecast: day.forecast, respawned: respawnNext });
+  dayStart[day.d] = m.index;
+  note(m, "day", `Day ${day.d}`, null, day.forecast);
+  for (const n of respawnNext) note(m, "good", `${NAMES[n]} respawned at the base, on the last life.`, n);
+  if (day.empty) note(m, "muted", "Nobody is alive today, so the day passes.");
+  NAMES.forEach((name, n) => {
+    const t = day.talk[name];
+    if (!t) return;
+    if (t.rest) note(m, "alarm", `${name} gave no answer (${t.rest}).`, n);
+    else {
+      if (t.why) note(m, "why", t.why, n, t.think_ms);
+      if (t.say) note(m, "say", t.say, n);
+    }
+  });
+  let mined = 0;
+  day.beats.forEach((bt, k) => {
+    if (!bt.acts.length) return;
+    const before = clone(cur);
+    for (const [i, c] of bt.tiles) cur.tiles[i] = c;
+    cur.crew = bt.crew.map(c => c.slice());
+    cur.materials = bt.materials;
+    const died = bury(before, cur, day, used);
+    const b = add({ day: day.d, kind: "act", k, dur: 1.25, before, after: clone(cur), acts: bt.acts, died });
+    for (const a of bt.acts) {
+      const got = /^mined (\d+)/.exec(a.result);
+      if (got) { mined += +got[1]; continue; }
+      if (a.result === "ok") continue;
+      note(b, FAIL.test(a.result) ? "fail" : "act", `${NAMES[a.n]} ${a.result}.`, a.n);
+    }
+    for (const d of died) note(b, "alarm", deathText(d), d.n);
+  });
+  if (day.evening) {
+    const before = clone(cur);
+    for (const [i, c] of day.evening.tiles) cur.tiles[i] = c;
+    cur.crew = day.evening.crew.map(c => c.slice());
+    const died = bury(before, cur, day, used);
+    const b = add({ day: day.d, kind: "evening", dur: 2.8, before, after: clone(cur), events: day.evening.events, died });
+    for (const e of day.evening.events) note(b, "alarm", e.kind === "meteors" ? `Meteors: ${e.text}.` : `${e.text}.`);
+    for (const d of died) note(b, "alarm", deathText(d), d.n);
+  }
+  {
+    const before = clone(cur);
+    for (const [i, c] of day.night.tiles) cur.tiles[i] = c;
+    cur.crew = day.night.crew.map(c => c.slice());
+    cur.heat = day.night.heat; cur.oxygen = day.night.oxygen; cur.materials = day.night.materials;
+    const died = bury(before, cur, day, used);
+    const b = add({ day: day.d, kind: "night", dur: 1.9, before, after: clone(cur), died });
+    for (const d of died) note(b, "alarm", deathText(d), d.n);
+    const g = day.gauges;
+    note(b, "muted", `Night falls. ${g.temperature} °C, oxygen ${g.oxygen}%, water ${g.water}%, plants on ${g.plants}% of the land.` +
+                     (mined ? ` The crew mined ${mined} materials today.` : ""));
+  }
+  cur.crew = day.end_crew.map(c => c.slice());
+  respawnNext = day.respawns;
+  if (day.over) {
+    const b = add({ day: day.d, kind: "end", dur: 5, before: clone(cur), after: clone(cur), over: day.over });
+    note(b, day.over === "won" ? "good" : "alarm", day.over === "won"
+      ? `The planet is like Earth. The crew won on day ${day.d}.`
+      : `The game is over on day ${day.d}: ${day.over.replace(/^lost: /, "")}.`);
+  }
+}
+if (!beats.length) add({ day: 1, kind: "morning", dur: 1, before: clone(cur), after: clone(cur), talk: {}, forecast: "", respawned: [] });
+const starts = [];
+let total = 0;
+for (const b of beats) { starts.push(total); total += b.dur; }
+const lastDay = D.days.length ? D.days[D.days.length - 1].d : 1;
+
+function beatAt(t) {
+  let lo = 0, hi = beats.length - 1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (starts[mid] <= t) lo = mid; else hi = mid - 1; }
+  return lo;
+}
+
+// ---------- drawing helpers ----------
+const canvas = document.getElementById("map"), ctx = canvas.getContext("2d");
+let S = 40, DPR = 1;
+const rnd = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const ease = p => p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+const lerp = (a, b, p) => a + (b - a) * p;
+function rr(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function ellipse(x, y, rx, ry) { ctx.beginPath(); ctx.ellipse(x, y, Math.max(rx, 0.1), Math.max(ry, 0.1), 0, 0, Math.PI * 2); }
+const tx = x => (GUT + x) * S, ty = y => y * S;
+
+function resize() {
+  const w = canvas.parentElement.clientWidth - 20;
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  S = w / (COLS + GUT);
+  canvas.style.height = `${S * ROWS}px`;
+  canvas.width = Math.round(w * DPR);
+  canvas.height = Math.round(S * ROWS * DPR);
+}
+
+function drawTile(i, code, now) {
+  const x = i % COLS, y = Math.floor(i / COLS), x0 = tx(x), y0 = ty(y);
+  const land = code[0], plant = +code[1], mach = code[2];
+  if (land === "i") {
+    ctx.fillStyle = "#E4EEF4"; ctx.fillRect(x0, y0, S, S);
+    ctx.strokeStyle = "#B7CCD8"; ctx.lineWidth = Math.max(1, S * 0.025);
+    ctx.beginPath();
+    ctx.moveTo(x0 + rnd(i, 1) * S, y0 + 0.1 * S); ctx.lineTo(x0 + rnd(i, 2) * S, y0 + 0.5 * S); ctx.lineTo(x0 + rnd(i, 3) * S, y0 + 0.9 * S);
+    ctx.stroke();
+    ctx.fillStyle = "#FFFFFF"; ellipse(x0 + rnd(i, 4) * S * 0.8 + 0.1 * S, y0 + rnd(i, 5) * S * 0.8 + 0.1 * S, S * 0.05, S * 0.03); ctx.fill();
+  } else if (land === "w") {
+    ctx.fillStyle = "#2F6FA3"; ctx.fillRect(x0, y0, S, S);
+    ctx.strokeStyle = "rgba(140,195,235,.75)"; ctx.lineWidth = Math.max(1, S * 0.03);
+    for (let k = 0; k < 2; k++) {
+      const yy = y0 + S * (0.35 + 0.35 * k), shift = ((now * 0.25 + rnd(i, k)) % 1) * S * 0.3;
+      ctx.beginPath();
+      for (let s = 0; s <= 1.001; s += 0.25) {
+        const xx = x0 + S * 0.12 + s * S * 0.6 + shift * 0.5;
+        ctx.lineTo(xx, yy + Math.sin(s * Math.PI * 2 + now * 2) * S * 0.035);
+      }
+      ctx.stroke();
+    }
+  } else {
+    ctx.fillStyle = land === "v" ? "#4A3934" : "#A2735B"; ctx.fillRect(x0, y0, S, S);
+    if (land !== "v") {
+      for (let k = 0; k < 4; k++) {
+        ctx.fillStyle = k % 2 ? "#8A5D49" : "#B88A6F";
+        ellipse(x0 + (0.15 + rnd(i, k + 10) * 0.7) * S, y0 + (0.15 + rnd(i, k + 20) * 0.7) * S, S * 0.06, S * 0.04); ctx.fill();
+      }
+    }
+    if (land === "o") {
+      for (let k = 0; k < 3; k++) {
+        const nx = x0 + (0.2 + rnd(i, k + 30) * 0.6) * S, ny = y0 + (0.2 + rnd(i, k + 40) * 0.6) * S;
+        ctx.fillStyle = "#6B4A2F"; ellipse(nx, ny + S * 0.015, S * 0.085, S * 0.065); ctx.fill();
+        ctx.fillStyle = "#EDBE4E"; ellipse(nx, ny, S * 0.075, S * 0.055); ctx.fill();
+      }
+    }
+    if (land === "v") {
+      const pulse = 0.55 + 0.45 * Math.sin(now * 3 + i);
+      const g = ctx.createRadialGradient(x0 + S / 2, y0 + S / 2, 0, x0 + S / 2, y0 + S / 2, S * 0.5);
+      g.addColorStop(0, `rgba(255,120,50,${0.75 * pulse})`); g.addColorStop(1, "rgba(255,120,50,0)");
+      ctx.fillStyle = g; ctx.fillRect(x0, y0, S, S);
+      ctx.fillStyle = "#1E1412"; ellipse(x0 + S / 2, y0 + S / 2, S * 0.2, S * 0.13); ctx.fill();
+      ctx.fillStyle = `rgba(255,160,70,${0.9 * pulse})`; ellipse(x0 + S / 2, y0 + S / 2, S * 0.1, S * 0.06); ctx.fill();
+    }
+  }
+  if (plant) drawPlants(i, plant, x0, y0, now);
+  if (mach !== "-") drawMachine(mach, x0, y0, now, i);
+}
+
+function drawPlants(i, level, x0, y0, now) {
+  const spots = [[0.28, 0.32], [0.7, 0.3], [0.5, 0.68], [0.22, 0.75], [0.8, 0.72]];
+  const count = level === 1 ? 4 : level === 2 ? 4 : 5;
+  for (let k = 0; k < count; k++) {
+    const px = x0 + (spots[k][0] + (rnd(i, k + 50) - 0.5) * 0.12) * S, py = y0 + (spots[k][1] + (rnd(i, k + 60) - 0.5) * 0.1) * S;
+    if (level === 1) {
+      ctx.strokeStyle = "#7FB24E"; ctx.lineWidth = Math.max(1, S * 0.025);
+      ctx.beginPath(); ctx.moveTo(px, py + S * 0.06); ctx.lineTo(px, py - S * 0.02); ctx.stroke();
+      ctx.fillStyle = "#A8DA6E";
+      ellipse(px - S * 0.04, py - S * 0.03, S * 0.045, S * 0.022); ctx.fill();
+      ellipse(px + S * 0.04, py - S * 0.04, S * 0.045, S * 0.022); ctx.fill();
+    } else if (level === 2) {
+      ctx.fillStyle = "#3F8A35"; ellipse(px, py + S * 0.02, S * 0.12, S * 0.09); ctx.fill();
+      ctx.fillStyle = "#62B04C"; ellipse(px - S * 0.02, py, S * 0.1, S * 0.075); ctx.fill();
+      ctx.fillStyle = "#8ED06A"; ellipse(px - S * 0.04, py - S * 0.025, S * 0.04, S * 0.03); ctx.fill();
+    } else {
+      const sway = Math.sin(now * 1.3 + i + k) * S * 0.01;
+      ctx.fillStyle = "#6B4A2F"; ctx.fillRect(px - S * 0.018, py + S * 0.04, S * 0.036, S * 0.08);
+      ctx.fillStyle = "#245F2E";
+      ctx.beginPath(); ctx.moveTo(px + sway, py - S * 0.2); ctx.lineTo(px + S * 0.12, py + S * 0.06); ctx.lineTo(px - S * 0.12, py + S * 0.06); ctx.fill();
+      ctx.fillStyle = "#2F7D3A";
+      ctx.beginPath(); ctx.moveTo(px + sway, py - S * 0.27); ctx.lineTo(px + S * 0.09, py - S * 0.04); ctx.lineTo(px - S * 0.09, py - S * 0.04); ctx.fill();
+    }
+  }
+}
+
+function drawMachine(m, x0, y0, now, i) {
+  const cx = x0 + S / 2, cy = y0 + S / 2;
+  ctx.fillStyle = "rgba(0,0,0,.25)"; ellipse(cx, cy + S * 0.26, S * 0.3, S * 0.08); ctx.fill();
+  if (m === "H") {
+    for (let k = 0; k < 3; k++) {
+      const off = ((now * 0.6 + k / 3) % 1);
+      ctx.strokeStyle = `rgba(255,150,80,${0.6 * (1 - off)})`; ctx.lineWidth = Math.max(1, S * 0.025);
+      ctx.beginPath();
+      const bx = cx + (k - 1) * S * 0.12;
+      for (let s = 0; s <= 1.001; s += 0.2) ctx.lineTo(bx + Math.sin(s * 6 + now * 4) * S * 0.025, cy - S * 0.12 - s * S * 0.16 - off * S * 0.12);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#C9D1D7"; rr(cx - S * 0.25, cy - S * 0.12, S * 0.5, S * 0.38, S * 0.06); ctx.fill();
+    ctx.fillStyle = "#8D99A2"; ctx.fillRect(cx - S * 0.25, cy + S * 0.18, S * 0.5, S * 0.05);
+    const glow = 0.7 + 0.3 * Math.sin(now * 5 + i);
+    ctx.fillStyle = `rgba(255,110,40,${glow})`;
+    for (let k = 0; k < 3; k++) ctx.fillRect(cx - S * 0.18, cy - S * 0.06 + k * S * 0.08, S * 0.36, S * 0.035);
+  } else if (m === "A") {
+    ctx.fillStyle = "#E6F2F2"; rr(cx - S * 0.17, cy - S * 0.26, S * 0.34, S * 0.52, S * 0.15); ctx.fill();
+    ctx.fillStyle = "#36B7CF"; ctx.fillRect(cx - S * 0.17, cy - S * 0.02, S * 0.34, S * 0.08);
+    ctx.fillStyle = "#9AA9B2"; ctx.fillRect(cx - S * 0.03, cy - S * 0.33, S * 0.06, S * 0.08);
+    for (let k = 0; k < 4; k++) {
+      const off = (now * 0.5 + k / 4 + rnd(i, k)) % 1;
+      ctx.fillStyle = `rgba(110,215,235,${0.8 * (1 - off)})`;
+      ellipse(cx + Math.sin(k * 2 + now) * S * 0.12, cy - S * 0.34 - off * S * 0.22, S * 0.035, S * 0.035); ctx.fill();
+    }
+  } else if (m === "S") {
+    ctx.fillStyle = "#D5DEE3";
+    ctx.beginPath(); ctx.arc(cx, cy + S * 0.22, S * 0.33, Math.PI, 0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "#8A9AA4"; ctx.lineWidth = Math.max(1, S * 0.03); ctx.stroke();
+    ctx.fillStyle = "#3B4A54"; rr(cx - S * 0.07, cy + S * 0.02, S * 0.14, S * 0.2, S * 0.05); ctx.fill();
+  }
+}
+
+function drawBase(now) {
+  const x0 = tx(BASE[0]), y0 = ty(BASE[1]), cx = x0 + S / 2, cy = y0 + S / 2;
+  ctx.fillStyle = "#6F7B83"; ellipse(cx, cy + S * 0.1, S * 0.46, S * 0.34); ctx.fill();
+  ctx.fillStyle = "#59656D"; ellipse(cx, cy + S * 0.1, S * 0.38, S * 0.27); ctx.fill();
+  ctx.fillStyle = "#F4F7F8";
+  ctx.beginPath(); ctx.arc(cx, cy + S * 0.16, S * 0.3, Math.PI, 0); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#2B6E8F"; ctx.fillRect(cx - S * 0.26, cy + S * 0.01, S * 0.52, S * 0.05);
+  ctx.strokeStyle = "#9AA9B2"; ctx.lineWidth = Math.max(1, S * 0.025);
+  ctx.beginPath(); ctx.moveTo(cx + S * 0.14, cy - S * 0.1); ctx.lineTo(cx + S * 0.22, cy - S * 0.34); ctx.stroke();
+  ctx.fillStyle = Math.sin(now * 4) > 0 ? "#FF5A4E" : "#7A2A26"; ellipse(cx + S * 0.22, cy - S * 0.35, S * 0.03, S * 0.03); ctx.fill();
+}
+
+function drawGrave(g, alpha) {
+  const cx = tx(g.x) + S / 2, cy = ty(g.y) + S * 0.45, w = S * 0.2;
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = "rgba(0,0,0,.35)"; ellipse(cx, cy + S * 0.24, S * 0.27, S * 0.07); ctx.fill();
+  ctx.fillStyle = "#6B4A2F"; ellipse(cx, cy + S * 0.22, S * 0.24, S * 0.06); ctx.fill();
+  ctx.fillStyle = g.final ? "#8C969B" : "#DDE3E6";
+  ctx.beginPath();
+  ctx.moveTo(cx - w, cy + S * 0.22); ctx.lineTo(cx - w, cy - S * 0.06);
+  ctx.arc(cx, cy - S * 0.06, w, Math.PI, 0); ctx.lineTo(cx + w, cy + S * 0.22); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "#3E474D"; ctx.lineWidth = Math.max(1.5, S * 0.03); ctx.stroke();
+  ctx.strokeStyle = COLORS[g.n]; ctx.lineWidth = Math.max(2, S * 0.045); ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(cx, cy - S * 0.14); ctx.lineTo(cx, cy + S * 0.1);
+  ctx.moveTo(cx - S * 0.08, cy - S * 0.05); ctx.lineTo(cx + S * 0.08, cy - S * 0.05); ctx.stroke(); ctx.lineCap = "butt";
+  drawTag(g.n, cx, cy + S * 0.02, 0.95, 1);
+  ctx.globalAlpha = 1;
+}
+
+const FONT = getComputedStyle(document.body).fontFamily;
+function drawAgent(n, cx, cy, sc, o) {
+  const c = COLORS[n], u = S * sc;
+  const walk = o.walking ? Math.sin(o.now * 16) : 0;
+  const bob = o.walking ? Math.abs(walk) * u * 0.03 : 0;
+  const shake = o.fail && !REDUCE ? Math.sin(o.now * 50) * u * 0.02 : 0;
+  const x = cx + shake, y = cy - bob;
+  ctx.fillStyle = "rgba(0,0,0,.3)"; ellipse(cx, cy + u * 0.24, u * 0.15, u * 0.045); ctx.fill();
+  ctx.fillStyle = "#3A4750";
+  ctx.fillRect(x - u * 0.085 + walk * u * 0.03, y + u * 0.1, u * 0.07, u * 0.14);
+  ctx.fillRect(x + u * 0.015 - walk * u * 0.03, y + u * 0.1, u * 0.07, u * 0.14);
+  ctx.fillStyle = "#AEB8BF"; rr(x - u * 0.17, y - u * 0.08, u * 0.1, u * 0.2, u * 0.03); ctx.fill();
+  ctx.fillStyle = c; rr(x - u * 0.12, y - u * 0.09, u * 0.24, u * 0.23, u * 0.07); ctx.fill();
+  ctx.fillStyle = "#FFFFFF"; ellipse(x, y - u * 0.17, u * 0.13, u * 0.13); ctx.fill();
+  ctx.fillStyle = "#1F3B57"; rr(x - u * 0.06, y - u * 0.22, u * 0.15, u * 0.09, u * 0.04); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,.7)"; ellipse(x + u * 0.04, y - u * 0.2, u * 0.025, u * 0.015); ctx.fill();
+  if (o.tool) drawTool(o.tool, x, y, u, o.now, o.p);
+}
+
+function drawTag(n, cx, cy, sc, crowd) {
+  const u = S * sc, label = crowd >= 3 ? NAMES[n][0] : NAMES[n];
+  const fs = Math.max(9, u * (crowd > 1 ? 0.16 : 0.18));
+  ctx.font = `650 ${fs}px ${FONT}`;
+  const w = Math.max(fs * 1.35, ctx.measureText(label).width + fs * 0.7);
+  ctx.fillStyle = COLORS[n]; rr(cx - w / 2, cy + u * 0.26, w, fs * 1.35, fs * 0.6); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(label, cx, cy + u * 0.26 + fs * 0.7);
+}
+
+function drawTool(tool, x, y, u, now, p) {
+  const hx = x + u * 0.14, hy = y;
+  if (tool === "mine" || tool === "build" || tool === "remove") {
+    const ang = -1.1 + (Math.sin(now * 14) * 0.5 + 0.5) * 1.5;
+    ctx.save(); ctx.translate(hx, hy); ctx.rotate(ang);
+    ctx.fillStyle = "#7A5233"; ctx.fillRect(0, -u * 0.015, u * 0.24, u * 0.03);
+    ctx.fillStyle = tool === "mine" ? "#B9C2C8" : tool === "build" ? "#59646B" : "#D19A2E";
+    if (tool === "mine") { ctx.beginPath(); ctx.moveTo(u * 0.22, -u * 0.1); ctx.quadraticCurveTo(u * 0.3, 0, u * 0.22, u * 0.1); ctx.lineTo(u * 0.25, 0); ctx.fill(); }
+    else ctx.fillRect(u * 0.2, -u * 0.06, u * 0.07, u * 0.12);
+    ctx.restore();
+    for (let k = 0; k < 5; k++) {
+      const q = (p * 3 + k / 5) % 1;
+      ctx.fillStyle = tool === "mine" ? `rgba(200,150,110,${1 - q})` : `rgba(255,220,90,${1 - q})`;
+      ctx.fillRect(hx + u * 0.25 + Math.cos(k * 1.7) * q * u * 0.25, hy + u * 0.15 - Math.sin(k * 1.3 + 1) * q * u * 0.25, u * 0.035, u * 0.035);
+    }
+  } else if (tool === "plant") {
+    for (let k = 0; k < 4; k++) {
+      const q = (p * 2 + k / 4) % 1;
+      ctx.fillStyle = `rgba(150,220,110,${1 - q})`;
+      ellipse(x + (k - 1.5) * u * 0.1, y + u * 0.2 - q * u * 0.3, u * 0.03, u * 0.02); ctx.fill();
+    }
+  } else if (tool === "refill") {
+    for (let k = 0; k < 5; k++) {
+      const q = (p * 2.5 + k / 5) % 1;
+      ctx.strokeStyle = `rgba(110,215,235,${1 - q})`; ctx.lineWidth = Math.max(1, u * 0.02);
+      ellipse(x - u * 0.12 + Math.sin(k + now * 3) * u * 0.05, y - u * 0.1 - q * u * 0.35, u * 0.035, u * 0.035); ctx.stroke();
+    }
+  } else if (tool === "rest") {
+    ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.font = `700 ${Math.max(9, u * 0.16)}px ${FONT}`; ctx.textAlign = "left";
+    for (let k = 0; k < 2; k++) {
+      const q = (p * 1.6 + k / 2) % 1;
+      ctx.globalAlpha = 1 - q; ctx.fillText("z", x + u * 0.12 + q * u * 0.15, y - u * 0.3 - q * u * 0.25); ctx.globalAlpha = 1;
+    }
+  } else if (tool === "fail") {
+    ctx.fillStyle = "#D93A2B"; ellipse(x + u * 0.16, y - u * 0.34, u * 0.08, u * 0.08); ctx.fill();
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1.5, u * 0.025);
+    ctx.beginPath(); ctx.moveTo(x + u * 0.13, y - u * 0.37); ctx.lineTo(x + u * 0.19, y - u * 0.31);
+    ctx.moveTo(x + u * 0.19, y - u * 0.37); ctx.lineTo(x + u * 0.13, y - u * 0.31); ctx.stroke();
+  }
+}
+
+function drawHeart(x, y, r, alpha) {
+  ctx.globalAlpha = alpha; ctx.fillStyle = "#FF5D73";
+  ctx.beginPath(); ctx.moveTo(x, y + r * 0.9);
+  ctx.bezierCurveTo(x - r * 1.4, y, x - r * 0.7, y - r * 1.1, x, y - r * 0.35);
+  ctx.bezierCurveTo(x + r * 0.7, y - r * 1.1, x + r * 1.4, y, x, y + r * 0.9); ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+function floatText(text, x, y, color, p) {
+  if (p < 0.3) return;
+  const q = clamp((p - 0.3) / 0.7);
+  ctx.globalAlpha = 1 - q * q * q;
+  ctx.font = `800 ${Math.max(11, S * 0.26)}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.lineJoin = "round"; ctx.lineWidth = Math.max(2.5, S * 0.06); ctx.strokeStyle = "rgba(20,28,34,.8)";
+  ctx.strokeText(text, x, y - S * 0.5 - q * S * 0.3);
+  ctx.fillStyle = color; ctx.fillText(text, x, y - S * 0.5 - q * S * 0.3);
+  ctx.globalAlpha = 1;
+}
+
+function spots(crew) {
+  const groups = {}, out = {};
+  crew.forEach((c, n) => { if (c[5]) (groups[`${c[0]},${c[1]}`] ||= []).push(n); });
+  const OFF = { 1: [[0, 0]], 2: [[-0.22, 0], [0.22, 0]], 3: [[-0.24, -0.16], [0.24, -0.16], [0, 0.18]],
+                4: [[-0.23, -0.18], [0.23, -0.18], [-0.23, 0.2], [0.23, 0.2]] };
+  for (const list of Object.values(groups)) {
+    list.forEach((n, k) => {
+      const c = crew[n], o = OFF[list.length][k];
+      out[n] = { x: tx(c[0]) + S * (0.5 + o[0]), y: ty(c[1]) + S * (0.42 + o[1] * 0.9), crowd: list.length };
+    });
+  }
+  return out;
+}
+
+// ---------- one frame ----------
+function render(t) {
+  const now = t;
+  const bi = beatAt(t), b = beats[bi], p = clamp((t - starts[bi]) / b.dur);
+  const sw = b.kind === "act" ? 0.55 : b.kind === "evening" ? 0.55 : b.kind === "night" ? 0.5 : 0;
+  const s = p >= sw ? b.after : b.before;
+  const heat = b.kind === "night" ? lerp(b.before.heat, b.after.heat, ease(clamp((p - 0.2) / 0.6))) : s.heat;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = "#24323C"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  s.tiles.forEach((code, i) => drawTile(i, code, now));
+  for (let y = 0; y < ROWS; y++) {
+    const local = temp(heat) + 8 - 6 * Math.abs(y - 4);
+    if (local < 0) { ctx.fillStyle = `rgba(214,232,244,${Math.min(0.5, -local / 70)})`; ctx.fillRect(tx(0), ty(y), COLS * S, S); }
+    ctx.fillStyle = local < 0 ? "#A9CFEA" : local < 25 ? "#BFE3A4" : "#FFB27A";
+    ctx.font = `600 ${Math.max(9, S * 0.26)}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(`${Math.round(local)}°`, GUT * S / 2, ty(y) + S / 2);
+  }
+  ctx.strokeStyle = "rgba(0,0,0,.08)"; ctx.lineWidth = 1;
+  for (let x = 0; x <= COLS; x++) { ctx.beginPath(); ctx.moveTo(tx(x), 0); ctx.lineTo(tx(x), ROWS * S); ctx.stroke(); }
+  for (let y = 0; y <= ROWS; y++) { ctx.beginPath(); ctx.moveTo(tx(0), ty(y)); ctx.lineTo(tx(COLS), ty(y)); ctx.stroke(); }
+  drawBase(now);
+  const showAfter = p >= 0.6;
+  const graves = showAfter ? b.after.graves : b.before.graves;
+
+  // the crew
+  const crewNow = b.kind === "act" ? (showAfter ? b.after.crew : b.before.crew) : (p >= sw ? b.after.crew : b.before.crew);
+  const from = spots(b.before.crew.map((c, n) => [c[0], c[1], 0, 0, 0, b.before.crew[n][5] || b.after.crew[n][5]]));
+  const to = spots(b.after.crew.map((c, n) => [c[0], c[1], 0, 0, 0, b.before.crew[n][5] || b.after.crew[n][5]]));
+  const acts = {};
+  if (b.kind === "act") for (const a of b.acts) acts[a.n] = a;
+  const order = NAMES.map((_, n) => n).filter(n => crewNow[n][5] || (b.kind === "morning" && b.after.crew[n][5]));
+  order.sort((a, c) => (to[a]?.y ?? 0) - (to[c]?.y ?? 0));
+  const tags = [];
+  for (const n of order) {
+    const a = acts[n], f = from[n] || to[n], e = to[n] || from[n];
+    if (!f || !e) continue;
+    const moving = a && a.do === "move" && a.result === "ok";
+    const q = moving ? ease(clamp((p - 0.05) / 0.65)) : (b.kind === "act" ? 1 : p >= sw ? 1 : 0);
+    const x = lerp(f.x, e.x, q), y = lerp(f.y, e.y, q);
+    const crowd = q < 0.5 ? f.crowd : e.crowd, crowded = crowd > 1;
+    const fail = a && FAIL.test(a.result);
+    let tool = null;
+    if (a && !fail && ["mine", "build", "remove", "plant", "refill", "rest"].includes(a.do)) tool = a.do;
+    if (fail) tool = "fail";
+    if (b.kind === "night" && Math.sin(Math.PI * p) > 0.3) tool = "rest";
+    let alpha = 1;
+    if (b.kind === "morning" && b.respawned.includes(n)) alpha = clamp((p - 0.35) / 0.25);
+    ctx.globalAlpha = alpha;
+    drawAgent(n, x, y, crowded ? 0.9 : 1.2, { walking: moving && q > 0 && q < 1, now, p, tool, fail, crowded });
+    ctx.globalAlpha = 1;
+    tags.push([n, x, y, crowded ? 0.9 : 1.2, crowd, alpha]);
+    if (a && !fail) {
+      const got = /^(mined|planted) (\d+)/.exec(a.result);
+      if (got) floatText(`+${got[2]}`, x, y, got[1] === "mined" ? "#FFD35C" : "#A8E57A", p);
+      if (/^built/.test(a.result)) floatText("built", x, y, "#FFFFFF", p);
+      if (/^removed/.test(a.result)) floatText("removed", x, y, "#FFFFFF", p);
+      if (/^helped (\w+)/.test(a.result)) {
+        const target = to[NAMES.indexOf(a.result.split(" ")[1])];
+        if (target) drawHeart(lerp(x, target.x, ease(p)), lerp(y - S * 0.4, target.y - S * 0.4, ease(p)) - Math.sin(Math.PI * p) * S * 0.3, S * 0.12, 1 - p * 0.4);
+      }
+    }
+    if (b.kind === "morning" && alpha >= 1 && p < 0.85) drawThinking(x, y, now, b.talk[NAMES[n]]);
+  }
+  for (const [n, x, y, sc, crowd, alpha] of tags) { ctx.globalAlpha = alpha; drawTag(n, x, y, sc, crowd); ctx.globalAlpha = 1; }
+  if (b.kind === "morning") for (const n of b.respawned) drawRespawn(n, p);
+  ctx.save(); ctx.beginPath(); ctx.rect(tx(0), 0, COLS * S, ROWS * S); ctx.clip();
+  if (b.kind === "evening") for (const e of b.events) drawDisaster(e, p, now);
+  ctx.restore();
+  graves.forEach((g, k) => drawGrave(g, k >= b.before.graves.length ? clamp((p - 0.6) / 0.15) : 1));
+  if (b.kind === "night") drawNight(p, now);
+  if (b.kind === "end") drawEnd(b, p, now);
+  updatePanels(b, bi, p, s, heat);
+}
+
+function drawThinking(x, y, now, talk) {
+  const bx = x + S * 0.2, by = y - S * 0.55;
+  ctx.fillStyle = "rgba(255,255,255,.92)"; rr(bx - S * 0.2, by - S * 0.11, S * 0.4, S * 0.22, S * 0.1); ctx.fill();
+  ellipse(bx - S * 0.14, by + S * 0.15, S * 0.035, S * 0.035); ctx.fill();
+  for (let k = 0; k < 3; k++) {
+    ctx.fillStyle = `rgba(31,43,52,${0.35 + 0.65 * (Math.sin(now * 6 - k) * 0.5 + 0.5)})`;
+    ellipse(bx - S * 0.1 + k * S * 0.1, by, S * 0.03, S * 0.03); ctx.fill();
+  }
+}
+
+function drawRespawn(n, p) {
+  const cx = tx(BASE[0]) + S / 2, cy = ty(BASE[1]) + S / 2, a = Math.sin(Math.PI * clamp(p / 0.8));
+  const g = ctx.createLinearGradient(0, 0, 0, cy);
+  g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(1, COLORS[n]);
+  ctx.globalAlpha = a * 0.85; ctx.fillStyle = g; ctx.fillRect(cx - S * 0.28, 0, S * 0.56, cy + S * 0.3);
+  ctx.strokeStyle = COLORS[n]; ctx.lineWidth = Math.max(2, S * 0.05);
+  ellipse(cx, cy + S * 0.25, S * (0.2 + p * 0.6), S * (0.07 + p * 0.2)); ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
+function drawDisaster(e, p, now) {
+  if (e.kind === "storm") {
+    const [y1, y2] = BANDS[e.band], top = ty(y1), h = (y2 - y1 + 1) * S;
+    const a = Math.sin(Math.PI * clamp(p / 0.95));
+    ctx.fillStyle = `rgba(40,48,66,${0.62 * a})`; ctx.fillRect(tx(0), top, COLS * S, h);
+    for (let k = 0; k < 9; k++) {
+      const cx = tx(0) + ((rnd(k, 1) * COLS + p * 6) % (COLS + 2) - 1) * S, cy = top + (0.25 + rnd(k, 2) * 0.5) * h;
+      ctx.fillStyle = `rgba(150,160,180,${0.55 * a})`; ellipse(cx, cy, S * (0.8 + rnd(k, 3)), S * 0.35); ctx.fill();
+    }
+    ctx.strokeStyle = `rgba(230,240,255,${0.6 * a})`; ctx.lineWidth = Math.max(1, S * 0.02);
+    for (let k = 0; k < 60; k++) {
+      const sx = tx(0) + ((rnd(k, 4) * COLS * S + now * S * 9) % (COLS * S)), sy = top + ((rnd(k, 5) * h + now * S * 5) % h);
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx - S * 0.25, sy + S * 0.12); ctx.stroke();
+    }
+    if (!REDUCE) for (const flash of [0.38, 0.62]) {
+      const f = clamp(1 - Math.abs(p - flash) / 0.03);
+      if (f > 0) {
+        ctx.fillStyle = `rgba(255,255,255,${0.5 * f})`; ctx.fillRect(tx(0), top, COLS * S, h);
+        const lx = tx(0) + rnd(flash * 10, 1) * COLS * S;
+        ctx.strokeStyle = `rgba(255,250,200,${f})`; ctx.lineWidth = Math.max(2, S * 0.05);
+        ctx.beginPath(); ctx.moveTo(lx, top);
+        for (let k = 1; k <= 5; k++) ctx.lineTo(lx + (rnd(k, flash * 7) - 0.5) * S, top + h * k / 5);
+        ctx.stroke();
+      }
+    }
+  } else if (e.kind === "meteors") {
+    e.impacts.forEach((m, k) => {
+      const t0 = 0.06 + k * 0.07, hit = t0 + 0.2;
+      const ix = tx(m.at[0]) + S / 2, iy = ty(m.at[1]) + S / 2;
+      if (p >= t0 && p < hit) {
+        const q = (p - t0) / 0.2, sx = ix + S * 3 * (1 - q), sy = iy - S * 5 * (1 - q);
+        const g = ctx.createLinearGradient(sx + S * 1.2, sy - S * 2, sx, sy);
+        g.addColorStop(0, "rgba(255,200,120,0)"); g.addColorStop(1, "rgba(255,230,170,1)");
+        ctx.strokeStyle = g; ctx.lineWidth = Math.max(2, S * 0.09); ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(sx + S * 1.2, sy - S * 2); ctx.lineTo(sx, sy); ctx.stroke(); ctx.lineCap = "butt";
+        ctx.fillStyle = "#FFF3D0"; ellipse(sx, sy, S * 0.09, S * 0.09); ctx.fill();
+      } else if (p >= hit) {
+        const q = clamp((p - hit) / 0.3);
+        ctx.fillStyle = `rgba(255,140,60,${0.85 * (1 - q)})`; ellipse(ix, iy, S * (0.2 + q * 1.1), S * (0.2 + q * 1.1)); ctx.fill();
+        ctx.fillStyle = `rgba(255,235,170,${1 - q})`; ellipse(ix, iy, S * (0.15 + q * 0.4), S * (0.15 + q * 0.4)); ctx.fill();
+        ctx.fillStyle = "rgba(30,20,18,.55)"; ellipse(ix, iy, S * 0.3, S * 0.2); ctx.fill();
+      }
+    });
+  } else if (e.kind === "eruption") {
+    const [vx, vy] = e.at, cx = tx(vx) + S / 2, cy = ty(vy) + S / 2;
+    const a = Math.sin(Math.PI * clamp((p - 0.1) / 0.85));
+    ctx.fillStyle = `rgba(255,70,30,${0.3 * a})`; ctx.fillRect(tx(vx - 1), ty(vy - 1), S * 3, S * 3);
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, S * 1.6);
+    g.addColorStop(0, `rgba(255,190,80,${0.9 * a})`); g.addColorStop(1, "rgba(255,80,30,0)");
+    ctx.fillStyle = g; ellipse(cx, cy, S * 1.6, S * 1.6); ctx.fill();
+    for (let k = 0; k < 18; k++) {
+      const q = ((p - 0.1) * 2.2 + rnd(k, 1)) % 1;
+      if (p < 0.1 || p > 0.95) continue;
+      const ang = rnd(k, 2) * Math.PI * 2, dist = q * S * (0.8 + rnd(k, 3) * 0.9);
+      ctx.fillStyle = `rgba(255,${120 + Math.round(rnd(k, 4) * 100)},40,${1 - q})`;
+      ellipse(cx + Math.cos(ang) * dist, cy + Math.sin(ang) * dist * 0.6 - Math.sin(Math.PI * q) * S * 0.9, S * 0.06, S * 0.06); ctx.fill();
+    }
+  }
+}
+
+function drawNight(p, now) {
+  const a = Math.sin(Math.PI * p);
+  ctx.fillStyle = `rgba(8,16,38,${0.62 * a})`; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  for (let k = 0; k < 40; k++) {
+    ctx.fillStyle = `rgba(255,255,255,${a * (0.4 + 0.6 * Math.abs(Math.sin(now * 2 + k)))})`;
+    ctx.fillRect(tx(rnd(k, 7) * COLS), ty(rnd(k, 8) * ROWS), Math.max(1, S * 0.03), Math.max(1, S * 0.03));
+  }
+}
+
+function drawEnd(b, p) {
+  if (b.over === "won") {
+    const g = ctx.createRadialGradient(tx(COLS / 2), 0, 0, tx(COLS / 2), 0, S * ROWS);
+    g.addColorStop(0, `rgba(255,236,170,${0.35 * clamp(p * 3)})`); g.addColorStop(1, "rgba(255,236,170,0)");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  } else { ctx.fillStyle = `rgba(20,24,30,${0.45 * clamp(p * 3)})`; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+}
+
+// ---------- panels around the map ----------
+const $ = id => document.getElementById(id);
+const GAUGES = [
+  { key: "temperature", label: "Temperature", unit: " °C", color: "var(--temp)", min: -40, max: 40, goal: [10, 25] },
+  { key: "oxygen", label: "Oxygen", unit: "%", color: "var(--oxy)", min: 0, max: 25, goal: [18, 25] },
+  { key: "water", label: "Open water", unit: "% of map", color: "var(--water)", min: 0, max: 50, goal: [15, 50] },
+  { key: "plants", label: "Plants", unit: "% of land", color: "var(--plant)", min: 0, max: 60, goal: [40, 60] },
+];
+const gaugeEls = GAUGES.map(g => {
+  const el = document.createElement("div");
+  el.className = "gauge";
+  const pos = v => `${(100 * (v - g.min)) / (g.max - g.min)}%`;
+  el.innerHTML = `<div class="top"><span>${g.label} <span class="met" hidden>reached</span></span><strong></strong></div>
+    <div class="track"><div class="goal" style="left:${pos(g.goal[0])};width:calc(${pos(g.goal[1])} - ${pos(g.goal[0])})"></div><div class="fill" style="background:${g.color}"></div></div>`;
+  $("gauges").appendChild(el);
+  return { g, value: el.querySelector("strong"), fill: el.querySelector(".fill"), met: el.querySelector(".met") };
+});
+const crewEls = NAMES.map((name, n) => {
+  const el = document.createElement("div");
+  el.className = "who";
+  el.innerHTML = `<span class="dot" style="background:${COLORS[n]}"></span><span class="name">${name}<small>${ROLES[n]}</small></span>
+    <span class="lives"></span><div class="bars"><span class="hp"></span><span class="air"></span><div class="mini"><i style="background:#D6453D"></i></div><div class="mini"><i style="background:#2BA8C9"></i></div></div><div class="doing"></div>`;
+  $("crew").appendChild(el);
+  return { el, lives: el.querySelector(".lives"), bars: el.querySelectorAll(".mini i"), doing: el.querySelector(".doing"),
+           hp: el.querySelector(".hp"), air: el.querySelector(".air") };
+});
+const PHASE = { morning: "Morning: plans", evening: "Evening", night: "Night", end: "The end" };
+const DOING = { move: "walking", mine: "mining", build: "building", remove: "taking a machine down", plant: "planting",
+                refill: "refilling air", rest: "resting", help: "helping a crewmate", wait: "waiting" };
+let lastPanelKey = "", shownFeed = -1;
+
+function gaugeValues(s, heat) {
+  let water = 0, land = 0, planted = 0;
+  for (const c of s.tiles) {
+    if (c[0] === "w") water++;
+    if (c[0] !== "w" && c[0] !== "i") { land++; if (c[1] !== "0") planted++; }
+  }
+  return { temperature: temp(heat), oxygen: s.oxygen, water: (100 * water) / s.tiles.length, plants: land ? (100 * planted) / land : 0 };
+}
+
+function updatePanels(b, bi, p, s, heat) {
+  const night = b.kind === "night";
+  const oxy = night ? lerp(b.before.oxygen, b.after.oxygen, ease(clamp((p - 0.2) / 0.6))) : s.oxygen;
+  const vals = gaugeValues({ ...s, oxygen: oxy }, heat);
+  for (const e of gaugeEls) {
+    const v = vals[e.g.key];
+    e.value.textContent = `${v.toFixed(1)}${e.g.unit}`;
+    e.fill.style.width = `${clamp((v - e.g.min) / (e.g.max - e.g.min)) * 100}%`;
+    e.met.hidden = !(v >= e.g.goal[0] && (e.g.key !== "temperature" || v <= e.g.goal[1]));
+  }
+  const crew = (b.kind === "act" ? p >= 0.6 : p >= (b.kind === "evening" ? 0.55 : 0.5)) ? b.after.crew : b.before.crew;
+  const acts = {};
+  if (b.kind === "act") for (const a of b.acts) acts[a.n] = a;
+  const key = `${bi}|${crew.join(";")}|${p >= 0.6}`;
+  if (key !== lastPanelKey) {
+    lastPanelKey = key;
+    $("day").textContent = `Day ${b.day}`;
+    $("phase").textContent = b.kind === "act" ? `Action ${b.k + 1} of 3` : PHASE[b.kind];
+    const fc = beats[dayStart[b.day]]?.forecast;
+    $("forecast").textContent = fc && fc !== "Nothing expected." ? `Forecast: ${fc}` : "Forecast: nothing expected.";
+    $("daylabel").textContent = `Day ${b.day}`;
+    $("slider").value = b.day;
+    crew.forEach((c, n) => {
+      const e = crewEls[n], gone = !c[5] && !c[4];
+      e.el.classList.toggle("dead", !c[5]);
+      e.bars[0].style.width = `${c[2]}%`;
+      e.bars[1].style.width = `${(100 * c[3]) / 12}%`;
+      e.hp.textContent = `Health ${c[2]}`;
+      e.air.textContent = `Air ${c[3]} of 12`;
+      e.lives.textContent = gone ? "gone for good" : !c[5] ? "dead" : c[4] > 1 ? "2 lives" : "last life";
+      const a = acts[n];
+      e.doing.textContent = !c[5] ? "" : a ? (FAIL.test(a.result) ? `${a.result}` : DOING[a.do] || a.do)
+        : b.kind === "morning" ? "planning the day" : b.kind === "night" ? "sleeping" : "";
+    });
+    showFeed(bi);
+    showBanner(b);
+  }
+  const banner = $("banner");
+  const fade = b.kind === "morning" ? Math.min(clamp(p / 0.12), clamp((1 - p) / 0.25))
+             : b.kind === "end" ? clamp(p / 0.15)
+             : banner.dataset.on ? Math.min(clamp((p - 0.45) / 0.1), clamp((1 - p) / 0.15)) : 0;
+  banner.style.opacity = banner.dataset.on ? fade : 0;
+}
+
+function showBanner(b) {
+  const banner = $("banner"), [title, sub] = [banner.querySelector("b"), banner.querySelector("span")];
+  let t = "", s = "";
+  if (b.kind === "morning") {
+    t = `Day ${b.day}`;
+    s = b.respawned.length ? b.respawned.map(n => `${NAMES[n]} respawns at the base, on the last life.`).join(" ")
+      : b.forecast && b.forecast !== "Nothing expected." ? b.forecast : "";
+  } else if (b.kind === "evening") {
+    const e = b.events[0];
+    t = e.kind === "storm" ? `Storm over the ${e.band}` : e.kind === "meteors" ? "Meteor strike" : `The vent at (${e.at[0]}, ${e.at[1]}) erupts`;
+    s = b.died.map(deathText).join(" ");
+  } else if ((b.kind === "act" || b.kind === "night") && b.died.length) {
+    t = b.died.map(d => `${NAMES[d.n]} died`).join(", ");
+    s = b.died.map(deathText).join(" ");
+  } else if (b.kind === "end") {
+    t = b.over === "won" ? "The planet is alive" : "Game over";
+    s = b.over === "won" ? `The crew made it like Earth on day ${b.day}.` : `${b.over.replace(/^lost: /, "Lost: ")} on day ${b.day}.`;
+  }
+  title.textContent = t; sub.textContent = s;
+  banner.dataset.on = t ? "1" : "";
+}
+
+function showFeed(bi) {
+  const box = $("feed");
+  if (bi < shownFeed) { box.textContent = ""; shownFeed = -1; }
+  if (bi === shownFeed) return;
+  for (const f of feed) {
+    if (f.beat <= shownFeed || f.beat > bi) continue;
+    const p = document.createElement("p");
+    if (f.kind === "day") {
+      p.className = "dayline"; p.textContent = f.text;
+      if (f.extra && f.extra !== "Nothing expected.") { const sm = document.createElement("small"); sm.textContent = f.extra; p.appendChild(sm); }
+    } else {
+      if (f.n !== null && f.n !== undefined) {
+        const tag = document.createElement("span");
+        tag.className = "tag"; tag.style.color = COLORS[f.n];
+        tag.textContent = f.kind === "why" ? `${NAMES[f.n]} plans` : f.kind === "say" ? `${NAMES[f.n]} says` : "";
+        if (tag.textContent) { p.appendChild(tag); p.appendChild(document.createTextNode(" ")); }
+      }
+      const body = document.createElement("span");
+      body.textContent = f.kind === "say" ? `“${f.text}”` : f.text;
+      body.className = { why: "why", fail: "muted", alarm: "alarm", good: "good", muted: "muted" }[f.kind] || "";
+      p.appendChild(body);
+      if (f.kind === "why" && f.extra) {
+        const sm = document.createElement("span"); sm.className = "muted"; sm.textContent = ` (thought for ${(f.extra / 1000).toFixed(1)} s)`;
+        p.appendChild(sm);
+      }
+      if (f.kind === "say") { p.className = "say"; p.style.borderColor = COLORS[f.n]; }
+    }
+    box.appendChild(p);
+  }
+  shownFeed = bi;
+  box.scrollTop = box.scrollHeight;
+}
+
+// ---------- controls ----------
+let t = 0, playing = !REDUCE && !STILL, speed = 1, lastTs = null;
+const ICON = { play: '<svg viewBox="0 0 20 20"><path d="M5 3l12 7-12 7z"/></svg>', pause: '<svg viewBox="0 0 20 20"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>' };
+function setPlaying(v) {
+  playing = v;
+  $("play").innerHTML = v ? ICON.pause : ICON.play;
+  $("play").setAttribute("aria-label", v ? "Pause" : "Play");
+}
+$("play").onclick = () => { if (!playing && t >= total) t = 0; setPlaying(!playing); };
+for (const v of [0.5, 1, 2, 4, 8]) {
+  const btn = document.createElement("button");
+  btn.textContent = `${v}×`; btn.setAttribute("aria-pressed", v === speed);
+  btn.onclick = () => { speed = v; for (const x of $("speed").children) x.setAttribute("aria-pressed", x === btn); };
+  $("speed").appendChild(btn);
+}
+const slider = $("slider");
+slider.max = lastDay;
+const seekDay = d => { d = Math.max(1, Math.min(lastDay, d)); if (dayStart[d] !== undefined) t = starts[dayStart[d]] + 0.001; render(t); };
+slider.oninput = () => seekDay(+slider.value);
+$("prev").onclick = () => seekDay(beats[beatAt(t)].day - 1);
+$("next").onclick = () => seekDay(beats[beatAt(t)].day + 1);
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT" || e.target.tagName === "BUTTON") return;
+  if (e.code === "Space") { e.preventDefault(); $("play").click(); }
+  if (e.code === "ArrowRight") seekDay(beats[beatAt(t)].day + 1);
+  if (e.code === "ArrowLeft") seekDay(beats[beatAt(t)].day - 1);
+});
+
+const res = $("result");
+if (D.over) {
+  res.textContent = D.over.result === "won" ? `Won on day ${D.over.day}` : `Lost on day ${D.over.day}`;
+  res.classList.toggle("won", D.over.result === "won");
+} else res.textContent = "Game in progress";
+
+if (params.has("t")) t = clamp(+params.get("t") || 0, 0, total);
+if (params.has("day")) t = starts[dayStart[+params.get("day")] ?? 0];
+if (params.has("speed")) speed = +params.get("speed") || 1;
+setPlaying(playing);
+resize();
+window.addEventListener("resize", () => { resize(); render(t); });
+if (STILL) {
+  document.querySelectorAll(".track .fill").forEach(f => (f.style.transition = "none"));
+  render(t);
+} else {
+  const frame = ts => {
+    if (lastTs !== null && playing) {
+      t = Math.min(total, t + ((ts - lastTs) / 1000) * speed);
+      if (t >= total) setPlaying(false);
+    }
+    lastTs = ts;
+    render(t);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+window.replay = { total, starts, beats: beats.length, dayStart };
+</script>
+</body>
+</html>

@@ -1,0 +1,823 @@
+{
+ "seed": 1,
+ "day": 18,
+ "over": null,
+ "heat": 65.11446702747152,
+ "oxygen": 27.03234914247604,
+ "materials": 24,
+ "base_air": 11,
+ "crew": {
+  "Asha": {
+   "role": "biologist",
+   "x": 6,
+   "y": 5,
+   "health": 100,
+   "air": 8,
+   "lives": 2,
+   "alive": true,
+   "back_on": null,
+   "notebook": "Day 17: Temp 28.4, O2 24.3, water 44, plants 40.0%. Removed the heater at (6,5) and planted. Heaters left: (9,2), (4,3), (7,4), (4,5). Vents (0,5), (7,6). Base (6,4). Don't build heaters. If temp is above 25, remove one at a time. Air isn't used while O2 is 18+.",
+   "deaths": []
+  },
+  "Bo": {
+   "role": "engineer",
+   "x": 7,
+   "y": 4,
+   "health": 100,
+   "air": 10,
+   "lives": 2,
+   "alive": true,
+   "back_on": null,
+   "notebook": "Day 17: temp 28.4, O2 24.3, water 44, plants 40.0%. Heaters left: (9,2), (4,3), (4,5), (6,5) after I removed (7,4) and planted there. Vents (0,5), (7,6). Shelter (9,5). Base (6,4). Goal: temp 10-25, keep plants at 40% or more.",
+   "deaths": []
+  },
+  "Cruz": {
+   "role": "miner",
+   "x": 11,
+   "y": 4,
+   "health": 80,
+   "air": 7,
+   "lives": 2,
+   "alive": true,
+   "back_on": null,
+   "notebook": "Day 17: temp 28.4 (too hot), O2 24.3, water 44, plants 40.0. Heaters left: (4,3), (7,4), (4,5), (6,5). Remove them until temp is under 25. Shelter (9,5). Vents (0,5), (7,6). Ore at (10,2), (9,2), (7,7), (3,3), (1,5). I planted at (11,4). Bare tiles left: (11,3), (10,6), (11,6).",
+   "deaths": []
+  },
+  "Dia": {
+   "role": "medic",
+   "x": 4,
+   "y": 5,
+   "health": 100,
+   "air": 5,
+   "lives": 2,
+   "alive": true,
+   "back_on": null,
+   "notebook": "Day17: O2 24.3, water 44%, plants 40.0%, temp 28.4 (too hot). Removed heater (4,5) and planted there. Heaters left: (4,3),(7,4),(6,5). Remove more if temp is above 25. Base (6,4). Vents (0,5),(7,6). Ore: (3,3),(10,2),(1,5),(7,7),(8,5). Shelter (9,5).",
+   "deaths": []
+  }
+ },
+ "news": [
+  "Bo removed the heater at (7, 4)",
+  "Cruz planted 1 tile at (11, 4)",
+  "Dia removed the heater at (4, 5)",
+  "Asha removed the heater at (6, 5)",
+  "Bo planted 1 tile at (7, 4)",
+  "Dia planted 1 tile at (4, 5)",
+  "Asha planted 2 tiles at (6, 5)",
+  "The vent at (0, 5) erupted"
+ ],
+ "messages": [
+  "Asha: Asha: Removed the heater at (6,5) and planted there. Only remove ONE more heater, e.g. (7,4), unless temp is still over 25. Stay away from the vent at (0,5).",
+  "Bo: Bo: removed the heater at (7,4) and planted there. If temp is still above 25, remove one more, e.g. (6,5) or (4,5). Stay away from the vent at (0,5).",
+  "Cruz: Cruz: Temp is 28.4, still too hot. Remove the heaters at (7,4), (6,5), (4,5) and (4,3), one or two per day, and stop once temp is under 25. Stay away from the vent at (0,5) tonight. I planted at (11,4).",
+  "Dia: Dia: Temp is still 28.4. I removed the heater at (4,5) and planted there. If it's still hot tomorrow, remove (4,3), (6,5) or (7,4). Stay away from the vent at (0,5) tonight."
+ ],
+ "steps": [
+  {
+   "action": 1,
+   "name": "Bo",
+   "do": "move",
+   "x": 7,
+   "y": 4,
+   "result": "ok"
+  },
+  {
+   "action": 1,
+   "name": "Cruz",
+   "do": "move",
+   "x": 11,
+   "y": 4,
+   "result": "ok"
+  },
+  {
+   "action": 1,
+   "name": "Dia",
+   "do": "move",
+   "x": 4,
+   "y": 5,
+   "result": "ok"
+  },
+  {
+   "action": 1,
+   "name": "Asha",
+   "do": "move",
+   "x": 6,
+   "y": 5,
+   "result": "ok"
+  },
+  {
+   "action": 2,
+   "name": "Bo",
+   "do": "remove",
+   "x": 7,
+   "y": 4,
+   "result": "removed the heater at (7, 4)"
+  },
+  {
+   "action": 2,
+   "name": "Cruz",
+   "do": "plant",
+   "x": 11,
+   "y": 4,
+   "result": "planted 1 tile at (11, 4)"
+  },
+  {
+   "action": 2,
+   "name": "Dia",
+   "do": "remove",
+   "x": 4,
+   "y": 5,
+   "result": "removed the heater at (4, 5)"
+  },
+  {
+   "action": 2,
+   "name": "Asha",
+   "do": "remove",
+   "x": 6,
+   "y": 5,
+   "result": "removed the heater at (6, 5)"
+  },
+  {
+   "action": 3,
+   "name": "Bo",
+   "do": "plant",
+   "x": 7,
+   "y": 4,
+   "result": "planted 1 tile at (7, 4)"
+  },
+  {
+   "action": 3,
+   "name": "Cruz",
+   "do": "rest",
+   "x": 11,
+   "y": 4,
+   "result": "ok"
+  },
+  {
+   "action": 3,
+   "name": "Dia",
+   "do": "plant",
+   "x": 4,
+   "y": 5,
+   "result": "planted 1 tile at (4, 5)"
+  },
+  {
+   "action": 3,
+   "name": "Asha",
+   "do": "plant",
+   "x": 6,
+   "y": 5,
+   "result": "planted 2 tiles at (6, 5)"
+  }
+ ],
+ "tiles": {
+  "0,0": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "1,0": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "2,0": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "3,0": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "4,0": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "5,0": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "6,0": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "7,0": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "8,0": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "9,0": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "10,0": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "11,0": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "0,1": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "1,1": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "2,1": {
+   "land": "bare",
+   "machine": null,
+   "plant": 1,
+   "clock": 2
+  },
+  "3,1": {
+   "land": "bare",
+   "machine": null,
+   "plant": 2,
+   "clock": 0
+  },
+  "4,1": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "5,1": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "6,1": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "7,1": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "8,1": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "9,1": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "10,1": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "11,1": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "0,2": {
+   "land": "bare",
+   "machine": null,
+   "plant": 1,
+   "clock": 2
+  },
+  "1,2": {
+   "land": "bare",
+   "machine": null,
+   "plant": 3,
+   "clock": 0
+  },
+  "2,2": {
+   "land": "bare",
+   "machine": null,
+   "plant": 3,
+   "clock": 0
+  },
+  "3,2": {
+   "land": "bare",
+   "machine": null,
+   "plant": 3,
+   "clock": 0
+  },
+  "4,2": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "5,2": {
+   "land": "ore",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "6,2": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "7,2": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "8,2": {
+   "land": "bare",
+   "machine": null,
+   "plant": 2,
+   "clock": 1
+  },
+  "9,2": {
+   "land": "ore",
+   "machine": "heater",
+   "plant": 0,
+   "clock": 0
+  },
+  "10,2": {
+   "land": "ore",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "11,2": {
+   "land": "bare",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "0,3": {
+   "land": "bare",
+   "machine": null,
+   "plant": 1,
+   "clock": 0
+  },
+  "1,3": {
+   "land": "bare",
+   "machine": null,
+   "plant": 2,
+   "clock": 2
+  },
+  "2,3": {
+   "land": "bare",
+   "machine": null,
+   "plant": 3,
+   "clock": 1
+  },
+  "3,3": {
+   "land": "ore",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "4,3": {
+   "land": "bare",
+   "machine": "heater",
+   "plant": 0,
+   "clock": 0
+  },
+  "5,3": {
+   "land": "bare",
+   "machine": "air_plant",
+   "plant": 0,
+   "clock": 0
+  },
+  "6,3": {
+   "land": "bare",
+   "machine": null,
+   "plant": 2,
+   "clock": 0
+  },
+  "7,3": {
+   "land": "bare",
+   "machine": "air_plant",
+   "plant": 0,
+   "clock": 0
+  },
+  "8,3": {
+   "land": "bare",
+   "machine": "air_plant",
+   "plant": 0,
+   "clock": 0
+  },
+  "9,3": {
+   "land": "bare",
+   "machine": "air_plant",
+   "plant": 0,
+   "clock": 0
+  },
+  "10,3": {
+   "land": "bare",
+   "machine": "air_plant",
+   "plant": 0,
+   "clock": 0
+  },
+  "11,3": {
+   "land": "bare",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "0,4": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "1,4": {
+   "land": "bare",
+   "machine": null,
+   "plant": 2,
+   "clock": 1
+  },
+  "2,4": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "3,4": {
+   "land": "bare",
+   "machine": null,
+   "plant": 3,
+   "clock": 1
+  },
+  "4,4": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "5,4": {
+   "land": "bare",
+   "machine": null,
+   "plant": 1,
+   "clock": 2
+  },
+  "6,4": {
+   "land": "bare",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "7,4": {
+   "land": "bare",
+   "machine": null,
+   "plant": 1,
+   "clock": 1
+  },
+  "8,4": {
+   "land": "bare",
+   "machine": "air_plant",
+   "plant": 0,
+   "clock": 0
+  },
+  "9,4": {
+   "land": "bare",
+   "machine": null,
+   "plant": 1,
+   "clock": 2
+  },
+  "10,4": {
+   "land": "bare",
+   "machine": null,
+   "plant": 2,
+   "clock": 0
+  },
+  "11,4": {
+   "land": "bare",
+   "machine": null,
+   "plant": 1,
+   "clock": 1
+  },
+  "0,5": {
+   "land": "vent",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "1,5": {
+   "land": "ore",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "2,5": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "3,5": {
+   "land": "bare",
+   "machine": null,
+   "plant": 3,
+   "clock": 1
+  },
+  "4,5": {
+   "land": "bare",
+   "machine": null,
+   "plant": 1,
+   "clock": 1
+  },
+  "5,5": {
+   "land": "bare",
+   "machine": null,
+   "plant": 1,
+   "clock": 2
+  },
+  "6,5": {
+   "land": "bare",
+   "machine": null,
+   "plant": 1,
+   "clock": 1
+  },
+  "7,5": {
+   "land": "bare",
+   "machine": null,
+   "plant": 1,
+   "clock": 1
+  },
+  "8,5": {
+   "land": "ore",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "9,5": {
+   "land": "bare",
+   "machine": "shelter",
+   "plant": 0,
+   "clock": 0
+  },
+  "10,5": {
+   "land": "bare",
+   "machine": null,
+   "plant": 2,
+   "clock": 0
+  },
+  "11,5": {
+   "land": "bare",
+   "machine": null,
+   "plant": 1,
+   "clock": 2
+  },
+  "0,6": {
+   "land": "bare",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "1,6": {
+   "land": "bare",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "2,6": {
+   "land": "bare",
+   "machine": null,
+   "plant": 2,
+   "clock": 1
+  },
+  "3,6": {
+   "land": "bare",
+   "machine": null,
+   "plant": 2,
+   "clock": 1
+  },
+  "4,6": {
+   "land": "bare",
+   "machine": null,
+   "plant": 2,
+   "clock": 1
+  },
+  "5,6": {
+   "land": "bare",
+   "machine": null,
+   "plant": 2,
+   "clock": 0
+  },
+  "6,6": {
+   "land": "bare",
+   "machine": null,
+   "plant": 2,
+   "clock": 0
+  },
+  "7,6": {
+   "land": "vent",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "8,6": {
+   "land": "bare",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "9,6": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "10,6": {
+   "land": "bare",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "11,6": {
+   "land": "bare",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "0,7": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "1,7": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "2,7": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "3,7": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "4,7": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "5,7": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "6,7": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "7,7": {
+   "land": "ore",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "8,7": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "9,7": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "10,7": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "11,7": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "0,8": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "1,8": {
+   "land": "ore",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "2,8": {
+   "land": "bare",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "3,8": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "4,8": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "5,8": {
+   "land": "ore",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "6,8": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "7,8": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "8,8": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "9,8": {
+   "land": "water",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "10,8": {
+   "land": "bare",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  },
+  "11,8": {
+   "land": "ore",
+   "machine": null,
+   "plant": 0,
+   "clock": 0
+  }
+ }
+}

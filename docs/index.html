@@ -1,0 +1,892 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parallel Earth replay</title>
+<style>
+:root {
+  --mist: #DCE5EA;
+  --snow: #F6F9FA;
+  --ink: #1F2B34;
+  --stone: #5E6E78;
+  --line: #C5D2D9;
+  --board: #24323C;
+  --temp: #E4572E;
+  --oxy: #2BA8C9;
+  --water: #2F6FA3;
+  --plant: #4E9F3D;
+  --display: "Bahnschrift", "DIN Alternate", "DIN Condensed", "Barlow Semi Condensed", "Arial Narrow", sans-serif;
+  --text: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--mist); color: var(--ink); font: 15px/1.5 var(--text); }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 22px 16px 40px; }
+header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 24px; margin-bottom: 16px; }
+h1 { font-family: var(--display); font-weight: 700; font-size: clamp(32px, 5vw, 50px); line-height: 1; margin: 0; letter-spacing: -0.01em; }
+.lede { margin: 8px 0 0; color: var(--stone); max-width: 62ch; }
+.result { font-family: var(--display); font-size: 19px; padding: 7px 14px; border-radius: 999px; background: var(--ink); color: var(--snow); white-space: nowrap; }
+.result.won { background: var(--plant); }
+.stage { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto auto 1fr;
+         grid-template-areas: "board side" "controls side" "feed side"; gap: 14px 20px; align-items: start; }
+.board { grid-area: board; position: relative; background: var(--board); border-radius: 16px; padding: 10px; }
+.controls { grid-area: controls; }
+aside { grid-area: side; }
+.feedpanel { grid-area: feed; }
+canvas { display: block; width: 100%; border-radius: 8px; }
+.banner { position: absolute; left: 0; right: 0; top: 9%; text-align: center; pointer-events: none; padding: 0 16px; }
+.banner b { display: inline-block; font-family: var(--display); font-weight: 700; font-size: clamp(24px, 4.4vw, 46px); line-height: 1.05; color: #fff; text-shadow: 0 2px 14px rgba(0,0,0,.55); }
+.banner span { display: block; margin: 6px auto 0; max-width: 46ch; font-size: clamp(13px, 1.6vw, 16px); color: #fff; text-shadow: 0 1px 8px rgba(0,0,0,.7); }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--oxy); outline-offset: 2px; }
+.play { width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--ink); color: var(--snow); display: grid; place-items: center; }
+.play svg { width: 18px; height: 18px; fill: currentColor; }
+.speed { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--snow); }
+.speed button { border: 0; background: none; padding: 6px 10px; font-family: var(--display); font-size: 15px; min-width: 40px; }
+.speed button[aria-pressed="true"] { background: var(--ink); color: var(--snow); }
+.dayctl { flex: 1 1 260px; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.dayctl label { font-family: var(--display); font-size: 17px; white-space: nowrap; min-width: 82px; }
+.dayctl input { flex: 1; min-width: 0; accent-color: var(--ink); }
+.step { border: 1px solid var(--line); background: var(--snow); border-radius: 8px; padding: 5px 10px; font-family: var(--display); }
+aside { display: grid; gap: 14px; }
+.panel { background: var(--snow); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.clock { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.clock .day { font-family: var(--display); font-size: 30px; font-weight: 700; line-height: 1; }
+.clock .phase { color: var(--stone); }
+.forecast { margin: 8px 0 0; font-size: 14px; color: var(--stone); }
+.gauges { display: grid; gap: 12px; margin-top: 14px; }
+.gauge .top { display: flex; justify-content: space-between; font-size: 14px; }
+.gauge .top strong { font-family: var(--display); font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.track { position: relative; height: 12px; border-radius: 999px; background: #E3EAEE; overflow: hidden; margin-top: 4px; }
+.track .goal { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, rgba(31,43,52,.14) 0 4px, transparent 4px 8px); }
+.track .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; transition: width .45s ease; }
+.gauge .met { color: var(--plant); font-weight: 600; }
+.crew { display: grid; gap: 10px; }
+.who { display: grid; grid-template-columns: 14px 1fr auto; gap: 2px 10px; align-items: center; }
+.who .dot { width: 14px; height: 14px; border-radius: 50%; }
+.who .name { font-weight: 650; }
+.who .name small { font-weight: 400; color: var(--stone); font-size: 13px; margin-left: 4px; }
+.who .lives { font-size: 13px; color: var(--stone); white-space: nowrap; }
+.who .bars { grid-column: 2 / 4; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; font-size: 12px; color: var(--stone); font-variant-numeric: tabular-nums; }
+.mini { height: 6px; border-radius: 999px; background: #E3EAEE; overflow: hidden; }
+.mini i { display: block; height: 100%; border-radius: 999px; }
+.who .doing { grid-column: 2 / 4; font-size: 13px; color: var(--stone); min-height: 1.4em; }
+.who.dead .name, .who.dead .bars { opacity: .45; }
+.feed { max-height: 330px; overflow-y: auto; padding-right: 4px; display: grid; gap: 8px; align-content: start; }
+.feed p { margin: 0; font-size: 14px; }
+.feed .dayline { font-family: var(--display); font-size: 18px; font-weight: 700; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.feed .dayline:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+.feed .dayline small { display: block; font-family: var(--text); font-weight: 400; font-size: 13px; color: var(--stone); }
+.feed .tag { font-weight: 650; }
+.feed .why { color: var(--stone); font-style: italic; }
+.feed .say { border-left: 3px solid; padding-left: 9px; }
+.feed .alarm { color: #B3261E; font-weight: 600; }
+.feed .good { color: #2F6B27; font-weight: 600; }
+.feed .muted { color: var(--stone); }
+footer { margin-top: 26px; color: var(--stone); font-size: 13px; }
+body.gif .lede, body.gif .controls, body.gif .feedpanel, body.gif footer { display: none; }
+body.gif .stage { grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto; grid-template-areas: "board side"; }
+body.gif .wrap { padding-bottom: 16px; }
+@media (max-width: 900px) {
+  .stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "board" "controls" "side" "feed"; }
+  .feed { max-height: 380px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .track .fill { transition: none; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Parallel Earth</h1>
+      <p class="lede">Four Claude agents land on a planet that froze before life began. They have 40 days to make it like Earth. Every move below is replayed from the game's own log.</p>
+    </div>
+    <div class="result" id="result"></div>
+  </header>
+  <div class="stage">
+    <div class="board">
+      <canvas id="map" aria-label="Map of the planet with the crew"></canvas>
+      <div class="banner" id="banner" aria-live="polite"><b></b><span></span></div>
+    </div>
+    <div class="controls">
+      <button class="play" id="play" aria-label="Pause"></button>
+      <div class="speed" id="speed" role="group" aria-label="Speed"></div>
+      <div class="dayctl">
+        <button class="step" id="prev" aria-label="Previous day">&lsaquo;</button>
+        <label for="slider" id="daylabel">Day 1</label>
+        <input type="range" id="slider" min="1" max="1" value="1">
+        <button class="step" id="next" aria-label="Next day">&rsaquo;</button>
+      </div>
+    </div>
+    <aside>
+      <section class="panel">
+        <div class="clock"><span class="day" id="day">Day 1</span><span class="phase" id="phase"></span></div>
+        <p class="forecast" id="forecast"></p>
+        <div class="gauges" id="gauges"></div>
+      </section>
+      <section class="panel crew" id="crew" aria-label="Crew"></section>
+    </aside>
+    <section class="panel feedpanel">
+      <div class="feed" id="feed" aria-label="What the crew said and did"></div>
+    </section>
+  </div>
+  <footer>Plans and messages are the agents' own words. Times are measured by the program that ran the game.</footer>
+</div>
+<script id="data" type="application/json">{"names":["Asha","Bo","Cruz","Dia"],"roles":["biologist","engineer","miner","medic"],"base":[6,4],"start":{"tiles":["i0-","i0-","i0-","i0-","i0-","i0-","i0-","i0-","i0-","i0-","i0-","i0-","i0-","i0-","b0-","b0-","i0-","i0-","i0-","i0-","i0-","i0-","i0-","i0-","b0-","b0-","b0-","b0-","i0-","o0-","i0-","i0-","b0-","o0-","o0-","b0-","b0-","b0-","b0-","o0-","b0-","b0-","b0-","b0-","b0-","b0-","b0-","b0-","i0-","b0-","i0-","b0-","i0-","b0-","b0-","b0-","b0-","b0-","b0-","b0-","v0-","o0-","i0-","b0-","b0-","b0-","b0-","b0-","o0-","b0-","b0-","b0-","b0-","b0-","b0-","b0-","b0-","b0-","b0-","v0-","b0-","i0-","b0-","b0-","i0-","i0-","i0-","i0-","i0-","i0-","i0-","o0-","i0-","i0-","i0-","i0-","i0-","o0-","b0-","i0-","i0-","o0-","i0-","i0-","i0-","i0-","b0-","o0-"],"crew":[[6,4,100,12,2,1],[6,4,100,12,2,1],[6,4,100,12,2,1],[6,4,100,12,2,1]],"heat":0.0,"oxygen":0.0,"materials":20},"days":[{"d":1,"forecast":"Nothing expected.","talk":{"Dia":{"think_ms":4889,"why":"Ore at (8,5) gives +3 per mine, building the shared materials for heaters and air plants.","say":"Dia mining ore at (8,5). Suggest building a heater with the 20 materials now (not near vents at (0,5), (7,6)). Then an air plant."},"Asha":{"think_ms":5397,"why":"Ore gives +3 materials per mine, so I'll stockpile materials for heaters and air plants. There's no storm forecast and the vents are far away.","say":"Asha is mining ore at (5,2). Suggest Bo builds a heater at the base. Stay at least 2 tiles from the vents at (0,5) and (7,6)."},"Cruz":{"think_ms":4827,"why":"Ore at (8,5) is close and gives a big material yield for building heaters and air plants.","say":"Cruz mining ore at (8,5). Suggest building a heater first, then an air plant. Vents are at (0,5) and (7,6), so stay away from them tonight."},"Bo":{"think_ms":6621,"why":"Warming the planet is the first priority, and engineers build machines for 7 instead of 9. I'm building a heater next to the base.","say":"Bo built a heater at (7,4). Cruz, please mine the ore at (8,5) or (5,2) for +3 each. Asha, build an air plant if materials allow (it costs 9 for you, 7 for me). Stay away from the vents at (0,5) and (7,6)."}},"beats":[{"acts":[{"n":1,"do":"move","from":[6,4],"to":[7,4],"result":"ok","asked":{"do":"move","x":7,"y":4}},{"n":2,"do":"move","from":[6,4],"to":[8,5],"result":"ok","asked":{"do":"move","x":8,"y":5}},{"n":3,"do":"move","from":[6,4],"to":[8,5],"result":"ok","asked":{"do":"move","x":8,"y":5}},{"n":0,"do":"move","from":[6,4],"to":[5,2],"result":"ok","asked":{"do":"move","x":5,"y":2}}],"tiles":[],"crew":[[5,2,100,11,2,1],[7,4,100,11,2,1],[8,5,100,11,2,1],[8,5,100,11,2,1]],"materials":20},{"acts":[{"n":1,"do":"build","from":[7,4],"to":[7,4],"result":"built a heater at (7, 4)","asked":{"do":"build","machine":"heater"}},{"n":2,"do":"mine","from":[8,5],"to":[8,5],"result":"mined 4 materials at (8, 5)","asked":{"do":"mine"}},{"n":3,"do":"mine","from":[8,5],"to":[8,5],"result":"mined 3 materials at (8, 5)","asked":{"do":"mine"}},{"n":0,"do":"mine","from":[5,2],"to":[5,2],"result":"mined 3 materials at (5, 2)","asked":{"do":"mine"}}],"tiles":[[55,"b0H"]],"crew":[[5,2,100,10,2,1],[7,4,100,10,2,1],[8,5,100,10,2,1],[8,5,100,10,2,1]],"materials":23},{"acts":[{"n":1,"do":"mine","from":[7,4],"to":[7,4],"result":"found nothing to mine at (7, 4)","asked":{"do":"mine"}},{"n":2,"do":"mine","from":[8,5],"to":[8,5],"result":"mined 4 materials at (8, 5)","asked":{"do":"mine"}},{"n":3,"do":"mine","from":[8,5],"to":[8,5],"result":"mined 3 materials at (8, 5)","asked":{"do":"mine"}},{"n":0,"do":"mine","from":[5,2],"to":[5,2],"result":"mined 3 materials at (5, 2)","asked":{"do":"mine"}}],"tiles":[],"crew":[[5,2,100,9,2,1],[7,4,100,9,2,1],[8,5,100,9,2,1],[8,5,100,9,2,1]],"materials":33}],"evening":null,"night":{"crew":[[5,2,88,9,2,1],[7,4,89,9,2,1],[8,5,88,9,2,1],[8,5,88,9,2,1]],"tiles":[],"heat":1.1,"oxygen":0.0,"materials":33},"end_crew":[[5,2,88,9,2,1],[7,4,89,9,2,1],[8,5,88,9,2,1],[8,5,88,9,2,1]],"deaths":[],"respawns":[],"news":["Bo built a heater at (7, 4)","Cruz mined 4 materials at (8, 5)","Dia mined 3 materials at (8, 5)","Asha mined 3 materials at (5, 2)","Bo found nothing to mine at (7, 4)","Cruz mined 4 materials at (8, 5)","Dia mined 3 materials at (8, 5)","Asha mined 3 materials at (5, 2)"],"gauges":{"temperature":-38.9,"oxygen":0.0,"water":0.0,"plants":0.0},"over":null,"empty":false},{"d":2,"forecast":"Nothing expected.","talk":{"Asha":{"think_ms":5569,"why":"Oxygen is at 0 and we have 33 materials, so I'm building an air plant near the base and refilling my tank there.","say":"Asha built an air plant at (5,3). 24 materials should be left, so Bo could build a second heater. Cruz and Dia, keep mining. Stay at least 2 tiles from the vents at (0,5) and (7,6)."},"Dia":{"think_ms":5313,"why":"(8,5) is adjacent to the vent at (7,6), which erupts tonight, so I'm leaving. I'll build an air plant at (8,4), two tiles from the vent, and then refill my tank.","say":"Dia built an air plant at (8,4). Cruz, move off (8,5) because it's next to the vent at (7,6). Mine ore at (9,2) or (10,2) instead. Next we build another heater, then shelters."},"Cruz":{"think_ms":5825,"why":"(8,5) is adjacent to the vent at (7,6), so I'm leaving it. I'll build an air plant at (8,3), which is 3 tiles from the vent, and then mine.","say":"Cruz is building an air plant at (8,3). Leave (8,5) because it's next to the vent at (7,6). Ore is at (9,2) and (10,2). Please keep building heaters."},"Bo":{"think_ms":5893,"why":"An air plant is the next step for oxygen. (7,3) is bare ground and far from the vents, and I can refill my tank there afterward.","say":"Bo built an air plant at (7,3). Others: build more heaters on bare tiles, not near the vents at (0,5) and (7,6). Keep mining ore, and refill at the base or the air plant."}},"beats":[{"acts":[{"n":2,"do":"move","from":[8,5],"to":[8,3],"result":"ok","asked":{"do":"move","who":"Cruz","x":8,"y":3}},{"n":3,"do":"move","from":[8,5],"to":[8,4],"result":"ok","asked":{"do":"move","x":8,"y":4}},{"n":0,"do":"move","from":[5,2],"to":[5,3],"result":"ok","asked":{"do":"move","x":5,"y":3}},{"n":1,"do":"move","from":[7,4],"to":[7,3],"result":"ok","asked":{"do":"move","x":7,"y":3}}],"tiles":[],"crew":[[5,3,88,8,2,1],[7,3,89,8,2,1],[8,3,88,8,2,1],[8,4,88,8,2,1]],"materials":33},{"acts":[{"n":2,"do":"build","from":[8,3],"to":[8,3],"result":"built an air_plant at (8, 3)","asked":{"do":"build","who":"Cruz","machine":"air_plant"}},{"n":3,"do":"build","from":[8,4],"to":[8,4],"result":"built an air_plant at (8, 4)","asked":{"do":"build","machine":"air_plant"}},{"n":0,"do":"build","from":[5,3],"to":[5,3],"result":"built an air_plant at (5, 3)","asked":{"do":"build","machine":"air_plant"}},{"n":1,"do":"build","from":[7,3],"to":[7,3],"result":"could not build air_plant: it costs 7 and the crew had 6","asked":{"do":"build","machine":"air_plant"}}],"tiles":[[41,"b0A"],[44,"b0A"],[56,"b0A"]],"crew":[[5,3,88,7,2,1],[7,3,89,7,2,1],[8,3,88,7,2,1],[8,4,88,7,2,1]],"materials":6},{"acts":[{"n":2,"do":"mine","from":[8,3],"to":[8,3],"result":"found nothing to mine at (8, 3)","asked":{"do":"mine","who":"Cruz"}},{"n":3,"do":"refill","from":[8,4],"to":[8,4],"result":"ok","asked":{"do":"refill"}},{"n":0,"do":"refill","from":[5,3],"to":[5,3],"result":"ok","asked":{"do":"refill"}},{"n":1,"do":"refill","from":[7,3],"to":[7,3],"result":"could not refill at (7, 3): no air there","asked":{"do":"refill"}}],"tiles":[],"crew":[[5,3,88,12,2,1],[7,3,89,7,2,1],[8,3,88,6,2,1],[8,4,88,12,2,1]],"materials":6}],"evening":null,"night":{"crew":[[5,3,76,12,2,1],[7,3,77,7,2,1],[8,3,76,6,2,1],[8,4,78,12,2,1]],"tiles":[],"heat":2.112,"oxygen":1.35,"materials":6},"end_crew":[[5,3,76,12,2,1],[7,3,77,7,2,1],[8,3,76,6,2,1],[8,4,78,12,2,1]],"deaths":[],"respawns":[],"news":["Cruz built an air_plant at (8, 3)","Dia built an air_plant at (8, 4)","Asha built an air_plant at (5, 3)","Bo could not build air_plant: it costs 7 and the crew had 6","Cruz found nothing to mine at (8, 3)","Bo could not refill at (7, 3): no air there"],"gauges":{"temperature":-37.9,"oxygen":1.4,"water":0.0,"plants":0.0},"over":null,"empty":false},{"d":3,"forecast":"Nothing expected.","talk":{"Dia":{"think_ms":4566,"why":"Materials are low (6), and a heater costs 9. Ore at (9,2) gives +3 per mine.","say":"Dia is mining the ore at (9,2). Cruz, try (10,2). Build a heater once we have 9 materials. Stay away from the vents."},"Cruz":{"think_ms":5083,"why":"Air is low, so I refill at the air plant I'm standing on. Then I mine the ore at (9,2) for materials toward the next heater.","say":"Cruz: refilled, then mining ore at (9,2). That should bring us to about 10 materials, enough for a heater. Others, mine too, and keep away from the vents at (0,5) and (7,6)."},"Asha":{"think_ms":5457,"why":"Materials are low (6), and a heater costs 9. The ore at (5,2) is next to me.","say":"Asha is mining the ore at (5,2). Bo, build a heater once we have 9 materials. Everyone, stay away from the vents at (0,5) and (7,6)."},"Bo":{"think_ms":6773,"why":"We have 6 materials and a heater costs 7 for me. Mining ore at (9,2) twice should give +6 and let us build a heater tomorrow.","say":"Bo is mining ore at (9,2). Keep mining, and stay away from the vents at (0,5) and (7,6). The air plants are at (5,3), (8,3) and (8,4), so refill at one of those. We need 7 or more materials for a heater."}},"beats":[{"acts":[{"n":3,"do":"move","from":[8,4],"to":[9,2],"result":"ok","asked":{"do":"move","x":9,"y":2}},{"n":0,"do":"move","from":[5,3],"to":[5,2],"result":"ok","asked":{"do":"move","x":5,"y":2}},{"n":1,"do":"move","from":[7,3],"to":[9,2],"result":"ok","asked":{"do":"move","x":9,"y":2}},{"n":2,"do":"refill","from":[8,3],"to":[8,3],"result":"ok","asked":{"do":"refill"}}],"tiles":[],"crew":[[5,2,76,11,2,1],[9,2,77,6,2,1],[8,3,76,12,2,1],[9,2,78,11,2,1]],"materials":6},{"acts":[{"n":3,"do":"mine","from":[9,2],"to":[9,2],"result":"mined 3 materials at (9, 2)","asked":{"do":"mine"}},{"n":0,"do":"mine","from":[5,2],"to":[5,2],"result":"mined 3 materials at (5, 2)","asked":{"do":"mine"}},{"n":1,"do":"mine","from":[9,2],"to":[9,2],"result":"mined 3 materials at (9, 2)","asked":{"do":"mine"}},{"n":2,"do":"move","from":[8,3],"to":[9,2],"result":"ok","asked":{"do":"move","x":9,"y":2}}],"tiles":[],"crew":[[5,2,76,10,2,1],[9,2,77,5,2,1],[9,2,76,11,2,1],[9,2,78,10,2,1]],"materials":15},{"acts":[{"n":3,"do":"mine","from":[9,2],"to":[9,2],"result":"mined 3 materials at (9, 2)","asked":{"do":"mine"}},{"n":0,"do":"mine","from":[5,2],"to":[5,2],"result":"mined 3 materials at (5, 2)","asked":{"do":"mine"}},{"n":1,"do":"mine","from":[9,2],"to":[9,2],"result":"mined 3 materials at (9, 2)","asked":{"do":"mine"}},{"n":2,"do":"mine","from":[9,2],"to":[9,2],"result":"mined 4 materials at (9, 2)","asked":{"do":"mine"}}],"tiles":[],"crew":[[5,2,76,9,2,1],[9,2,77,4,2,1],[9,2,76,10,2,1],[9,2,78,9,2,1]],"materials":28}],"evening":null,"night":{"crew":[[5,2,64,9,2,1],[9,2,65,4,2,1],[9,2,64,10,2,1],[9,2,66,9,2,1]],"tiles":[],"heat":3.043,"oxygen":2.673,"materials":28},"end_crew":[[5,2,64,9,2,1],[9,2,65,4,2,1],[9,2,64,10,2,1],[9,2,66,9,2,1]],"deaths":[],"respawns":[],"news":["Dia mined 3 materials at (9, 2)","Asha mined 3 materials at (5, 2)","Bo mined 3 materials at (9, 2)","Dia mined 3 materials at (9, 2)","Asha mined 3 materials at (5, 2)","Bo mined 3 materials at (9, 2)","Cruz mined 4 materials at (9, 2)"],"gauges":{"temperature":-37.0,"oxygen":2.7,"water":0.0,"plants":0.0},"over":null,"empty":false},{"d":4,"forecast":"The vent at (0, 5) is rumbling and will erupt tonight.","talk":{"Asha":{"think_ms":5713,"why":"We have 28 materials, so I can build a heater now. Then I go to the base to sleep safely, away from the vent.","say":"Asha: built a heater at (5,2). We have 28 materials, so Bo and Cruz should each build another heater (9 each). Stay away from the vent at (0,5) tonight. Sleep at the base (6,4)."},"Dia":{"think_ms":6303,"why":"We have 28 materials, so a second heater is affordable. I'll mine once more, then sleep at the base to avoid night damage.","say":"Dia built a heater at (9,2). Bo or Cruz, build another heater or a shelter, but don't all build at once. Everyone should sleep at the base (6,4) tonight, and stay away from the vents at (0,5) and (7,6)."},"Bo":{"think_ms":7314,"why":"Heater needed to warm planet; then return to the base to refill and sleep safely tonight.","say":"Bo built a heater at (9,2), now at base. We have ~21 materials: build another heater, then shelters. Stay off the vents (0,5), (7,6)."},"Cruz":{"think_ms":7430,"why":"We have 28 materials, so I'm building a heater now. Then I'll go to the base to rest and sleep there, since nights are below 0 C.","say":"Cruz: Built a heater at (9,2). I'm sleeping at the base (6,4). Mine ore at (10,2). We have about 19 materials left, enough for another heater. Stay away from the vent at (0,5) tonight."}},"beats":[{"acts":[{"n":0,"do":"build","from":[5,2],"to":[5,2],"result":"built a heater at (5, 2)","asked":{"do":"build","machine":"heater"}},{"n":1,"do":"build","from":[9,2],"to":[9,2],"result":"built a heater at (9, 2)","asked":{"do":"build","machine":"heater"}},{"n":2,"do":"build","from":[9,2],"to":[9,2],"result":"could not build heater at (9, 2): the tile is not free land","asked":{"do":"build","machine":"heater"}},{"n":3,"do":"build","from":[9,2],"to":[9,2],"result":"could not build heater at (9, 2): the tile is not free land","asked":{"do":"build","machine":"heater"}}],"tiles":[[29,"o0H"],[33,"o0H"]],"crew":[[5,2,64,8,2,1],[9,2,65,3,2,1],[9,2,64,9,2,1],[9,2,66,8,2,1]],"materials":12},{"acts":[{"n":0,"do":"move","from":[5,2],"to":[6,4],"result":"ok","asked":{"do":"move","x":6,"y":4}},{"n":1,"do":"move","from":[9,2],"to":[6,4],"result":"ok","asked":{"do":"move","x":6,"y":4}},{"n":2,"do":"move","from":[9,2],"to":[6,4],"result":"ok","asked":{"do":"move","x":6,"y":4}},{"n":3,"do":"mine","from":[9,2],"to":[9,2],"result":"found nothing to mine at (9, 2)","asked":{"do":"mine"}}],"tiles":[],"crew":[[6,4,64,7,2,1],[6,4,65,2,2,1],[6,4,64,8,2,1],[9,2,66,7,2,1]],"materials":12},{"acts":[{"n":0,"do":"rest","from":[6,4],"to":[6,4],"result":"ok","asked":{"do":"rest"}},{"n":1,"do":"refill","from":[6,4],"to":[6,4],"result":"ok","asked":{"do":"refill"}},{"n":2,"do":"rest","from":[6,4],"to":[6,4],"result":"ok","asked":{"do":"rest"}},{"n":3,"do":"move","from":[9,2],"to":[6,4],"result":"ok","asked":{"do":"move","x":6,"y":4}}],"tiles":[],"crew":[[6,4,89,6,2,1],[6,4,65,12,2,1],[6,4,89,7,2,1],[6,4,66,6,2,1]],"materials":12}],"evening":{"events":[{"kind":"eruption","at":[0,5],"text":"The vent at (0, 5) erupted"}],"tiles":[],"crew":[[6,4,89,6,2,1],[6,4,65,12,2,1],[6,4,89,7,2,1],[6,4,66,6,2,1]]},"night":{"crew":[[6,4,100,6,2,1],[6,4,85,12,2,1],[6,4,100,7,2,1],[6,4,86,6,2,1]],"tiles":[],"heat":6.1,"oxygen":3.97,"materials":12},"end_crew":[[6,4,100,6,2,1],[6,4,85,12,2,1],[6,4,100,7,2,1],[6,4,86,6,2,1]],"deaths":[],"respawns":[],"news":["Asha built a heater at (5, 2)","Bo built a heater at (9, 2)","Cruz could not build heater at (9, 2): the tile is not free land","Dia could not build heater at (9, 2): the tile is not free land","Dia found nothing to mine at (9, 2)","The vent at (0, 5) erupted"],"gauges":{"temperature":-33.9,"oxygen":4.0,"water":0.0,"plants":0.0},"over":null,"empty":false},{"d":5,"forecast":"Nothing expected.","talk":{"Bo":{"think_ms":5267,"why":"We have 12 materials and heaters cost me 7, so I build one on free ground next to the base and then mine.","say":"Bo: I'm building a heater at (6,3), so don't build there. Materials will be about 5 afterward. Cruz and Asha, please mine ore at (8,5) and (10,2). Stay away from the vents at (0,5) and (7,6). Sleep at the base."},"Cruz":{"think_ms":6373,"why":"Materials are low (12), so I'm mining the ore at (3,3), which is far from both vents, for about 8 materials.","say":"Cruz: I'm mining the ore at (3,3) and will have about 20 materials after that. Don't all build at once. I'll be back at the base soon to refill. Avoid (8,5) and the vents."},"Asha":{"think_ms":7238,"why":"Materials are low (12), so I'll mine the ore at (8,5) for +3 and return to the base to sleep safely.","say":"Asha: mining ore at (8,5), then back at base (6,4). Only one of us should build the next heater. Mine ore at (8,5), (10,2) and (3,3). Stay off the vents (0,5) and (7,6)."},"Dia":{"think_ms":9084,"why":"My air is low and health is 86, so I'll refill and rest at base. That keeps me safe from the vents and ready to work tomorrow.","say":"Dia: I refilled and I'm resting at base. We have 12 materials, so only ONE of us should build a heater (Bo). The rest of you mine ore, such as (10,2) and (3,3). Stay 2+ tiles from the vents at (0,5) and (7,6), which means avoid (8,5). Everyone sleep at base."}},"beats":[{"acts":[{"n":1,"do":"move","from":[6,4],"to":[6,3],"result":"ok","asked":{"do":"move","who":"Bo","x":6,"y":3}},{"n":2,"do":"move","from":[6,4],"to":[3,3],"result":"ok","asked":{"do":"move","x":3,"y":3}},{"n":3,"do":"refill","from":[6,4],"to":[6,4],"result":"ok","asked":{"do":"refill"}},{"n":0,"do":"move","from":[6,4],"to":[8,5],"result":"ok","asked":{"do":"move","x":8,"y":5}}],"tiles":[],"crew":[[8,5,100,5,2,1],[6,3,85,11,2,1],[3,3,100,6,2,1],[6,4,86,12,2,1]],"materials":12},{"acts":[{"n":1,"do":"build","from":[6,3],"to":[6,3],"result":"built a heater at (6, 3)","asked":{"do":"build","who":"Bo","machine":"heater"}},{"n":2,"do":"mine","from":[3,3],"to":[3,3],"result":"mined 4 materials at (3, 3)","asked":{"do":"mine"}},{"n":3,"do":"rest","from":[6,4],"to":[6,4],"result":"ok","asked":{"do":"rest"}},{"n":0,"do":"mine","from":[8,5],"to":[8,5],"result":"mined 3 materials at (8, 5)","asked":{"do":"mine"}}],"tiles":[[42,"b0H"]],"crew":[[8,5,100,4,2,1],[6,3,85,10,2,1],[3,3,100,5,2,1],[6,4,100,11,2,1]],"materials":12},{"acts":[{"n":1,"do":"mine","from":[6,3],"to":[6,3],"result":"found nothing to mine at (6, 3)","asked":{"do":"mine","who":"Bo"}},{"n":2,"do":"mine","from":[3,3],"to":[3,3],"result":"mined 4 materials at (3, 3)","asked":{"do":"mine"}},{"n":3,"do":"wait","from":[6,4],"to":[6,4],"result":"ok","asked":{"do":"wait"}},{"n":0,"do":"move","from":[8,5],"to":[6,4],"result":"ok","asked":{"do":"move","x":6,"y":4}}],"tiles":[],"crew":[[6,4,100,3,2,1],[6,3,85,9,2,1],[3,3,100,4,2,1],[6,4,100,10,2,1]],"materials":16}],"evening":null,"night":{"crew":[[6,4,100,3,2,1],[6,3,74,9,2,1],[3,3,89,4,2,1],[6,4,100,10,2,1]],"tiles":[],"heat":10.012,"oxygen":5.24,"materials":16},"end_crew":[[6,4,100,3,2,1],[6,3,74,9,2,1],[3,3,89,4,2,1],[6,4,100,10,2,1]],"deaths":[],"respawns":[],"news":["Bo built a heater at (6, 3)","Cruz mined 4 materials at (3, 3)","Asha mined 3 materials at (8, 5)","Bo found nothing to mine at (6, 3)","Cruz mined 4 materials at (3, 3)"],"gauges":{"temperature":-30.0,"oxygen":5.2,"water":0.0,"plants":0.0},"over":null,"empty":false},{"d":6,"forecast":"A storm will hit the north tonight.","talk":{"Cruz":{"think_ms":6720,"why":"Mine the ore I'm standing on, then go to base and refill my low air tank. Base at y=4 is safe from the north storm.","say":"Cruz: mined at (3,3), then refilling at base and sleeping there. Storm hits the north tonight, so stay at y 3 or lower. Only one of us should build."},"Dia":{"think_ms":7020,"why":"Asha is low on air (3) and Bo is hurt (74), and both are next to me at the base. The storm hits the north tonight, so I stay at y=4.","say":"Dia: Storm hits the north (y 0-2) tonight, so stay at y=3 or lower or at the base. I'm giving Asha air and Bo health. We have 16 materials, so only Bo builds a heater. Cruz, refill at the base. Everyone sleep at base."},"Bo":{"think_ms":6766,"why":"More heating is needed (-30 C), so I build one heater on a free tile at (5,4), then return to the base to sleep. That keeps me out of the north storm.","say":"Bo: I'm building a heater at (5,4) and then going back to base. Please mine ore at (8,5), (10,2) and (3,3), but stay off y 0-2 tonight because of the storm. Avoid the vents at (0,5) and (7,6). Refill your air and sleep at base."},"Asha":{"think_ms":11239,"why":"We have 16 materials and the planet is still -30 C, so another heater helps. I'll build it next to the base and return to sleep at the base. I have exactly 3 air for the three actions.","say":"Asha: I'm building a heater at (5,4) and going back to base to sleep. That leaves about 7 materials. Don't build another heater today. Avoid the vents at (0,5) and (7,6)."}},"beats":[{"acts":[{"n":2,"do":"mine","from":[3,3],"to":[3,3],"result":"mined 4 materials at (3, 3)","asked":{"do":"mine"}},{"n":3,"do":"refill","from":[6,4],"to":[6,4],"result":"ok","asked":{"do":"refill"}},{"n":0,"do":"move","from":[6,4],"to":[5,4],"result":"ok","asked":{"do":"move","x":5,"y":4}},{"n":1,"do":"move","from":[6,3],"to":[5,4],"result":"ok","asked":{"do":"move","who":"Bo","x":5,"y":4}}],"tiles":[],"crew":[[5,4,100,2,2,1],[5,4,74,8,2,1],[3,3,89,3,2,1],[6,4,100,12,2,1]],"materials":20},{"acts":[{"n":2,"do":"move","from":[3,3],"to":[6,4],"result":"ok","asked":{"do":"move","x":6,"y":4}},{"n":3,"do":"help","from":[6,4],"to":[6,4],"result":"helped Asha","asked":{"do":"help","who":"Asha"}},{"n":0,"do":"build","from":[5,4],"to":[5,4],"result":"built a heater at (5, 4)","asked":{"do":"build","machine":"heater"}},{"n":1,"do":"build","from":[5,4],"to":[5,4],"result":"could not build heater at (5, 4): the tile is not free land","asked":{"do":"build","who":"Bo","machine":"heater"}}],"tiles":[[53,"b0H"]],"crew":[[5,4,100,5,2,1],[5,4,74,7,2,1],[6,4,89,2,2,1],[6,4,100,7,2,1]],"materials":11},{"acts":[{"n":2,"do":"refill","from":[6,4],"to":[6,4],"result":"ok","asked":{"do":"refill"}},{"n":3,"do":"help","from":[6,4],"to":[6,4],"result":"helped Bo","asked":{"do":"help","who":"Bo"}},{"n":0,"do":"move","from":[5,4],"to":[6,4],"result":"ok","asked":{"do":"move","x":6,"y":4}},{"n":1,"do":"move","from":[5,4],"to":[6,4],"result":"ok","asked":{"do":"move","who":"Bo","x":6,"y":4}}],"tiles":[],"crew":[[6,4,100,4,2,1],[6,4,100,10,2,1],[6,4,89,12,2,1],[6,4,100,2,2,1]],"materials":11}],"evening":{"events":[{"kind":"storm","band":"north","text":"A storm hit the north"}],"tiles":[],"crew":[[6,4,100,4,2,1],[6,4,100,10,2,1],[6,4,89,12,2,1],[6,4,100,2,2,1]]},"night":{"crew":[[6,4,100,4,2,1],[6,4,100,10,2,1],[6,4,100,12,2,1],[6,4,100,2,2,1]],"tiles":[],"heat":14.711,"oxygen":6.485,"materials":11},"end_crew":[[6,4,100,4,2,1],[6,4,100,10,2,1],[6,4,100,12,2,1],[6,4,100,2,2,1]],"deaths":[],"respawns":[],"news":["Cruz mined 4 materials at (3, 3)","Dia helped Asha","Asha built a heater at (5, 4)","Bo could not build heater at (5, 4): the tile is not free land","Dia helped Bo","A storm hit the north"],"gauges":{"temperature":-25.3,"oxygen":6.5,"water":0.0,"plants":0.0},"over":null,"empty":false},{"d":7,"forecast":"Nothing expected.","talk":{"Asha":{"think_ms":5449,"why":"Refill my tank, then mine the ore at (3,3) for 3 materials toward shelters and heaters.","say":"Asha: I refilled, then I'm mining ore at (3,3). Avoid the vents at (0,5) and (7,6). Nothing is forecast, so no one needs to build yet. We should save for shelters."},"Bo":{"think_ms":7834,"why":"Warming is the bottleneck at -25 C. I have 11 materials, and a heater costs 7 for me. I'll return to base to sleep.","say":"Bo: I'm building a heater at (7,3) and then going back to base. Only I build today. Cruz and Asha, please mine ore at (3,3) and (10,2). Stay off the vents at (0,5) and (7,6). (8,5) is next to the vent at (7,6), so don't mine it. Refill at base."},"Dia":{"think_ms":7515,"why":"My tank is nearly empty, so I refill first. Then I mine ore at (3,3) for materials, which is safe because no storm is forecast.","say":"Dia: I'm refilling, then mining ore at (3,3). Stay away from the vents at (0,5) and (7,6). We have 11 materials, so only one of us should build. Asha and Dia, please refill your air."},"Cruz":{"think_ms":8252,"why":"Ore at (3,3) gives 4 materials, and I get back to base to sleep safely. I'm staying away from the vents.","say":"Cruz: mined 4 at (3,3) and I'm back at base to sleep. There are about 15 materials, so only one of us should build, and a heater or shelter works. Stay off the vents at (0,5) and (7,6)."}},"beats":[{"acts":[{"n":3,"do":"refill","from":[6,4],"to":[6,4],"result":"ok","asked":{"do":"refill","who":"Dia"}},{"n":0,"do":"refill","from":[6,4],"to":[6,4],"result":"ok","asked":{"do":"refill","who":"Asha"}},{"n":1,"do":"move","from":[6,4],"to":[7,3],"result":"ok","asked":{"do":"move","x":7,"y":3}},{"n":2,"do":"move","from":[6,4],"to":[3,3],"result":"ok","asked":{"do":"move","x":3,"y":3}}],"tiles":[],"crew":[[6,4,100,12,2,1],[7,3,100,9,2,1],[3,3,100,11,2,1],[6,4,100,12,2,1]],"materials":11},{"acts":[{"n":3,"do":"move","from":[6,4],"to":[3,3],"result":"ok","asked":{"do":"move","who":"Dia","x":3,"y":3}},{"n":0,"do":"move","from":[6,4],"to":[3,3],"result":"ok","asked":{"do":"move","who":"Asha","x":3,"y":3}},{"n":1,"do":"build","from":[7,3],"to":[7,3],"result":"built a heater at (7, 3)","asked":{"do":"build","machine":"heater"}},{"n":2,"do":"mine","from":[3,3],"to":[3,3],"result":"mined 4 materials at (3, 3)","asked":{"do":"mine"}}],"tiles":[[43,"b0H"]],"crew":[[3,3,100,11,2,1],[7,3,100,8,2,1],[3,3,100,10,2,1],[3,3,100,11,2,1]],"materials":8},{"acts":[{"n":3,"do":"mine","from":[3,3],"to":[3,3],"result":"mined 3 materials at (3, 3)","asked":{"do":"mine","who":"Dia"}},{"n":0,"do":"mine","from":[3,3],"to":[3,3],"result":"mined 3 materials at (3, 3)","asked":{"do":"mine","who":"Asha"}},{"n":1,"do":"move","from":[7,3],"to":[6,4],"result":"ok","asked":{"do":"move","x":6,"y":4}},{"n":2,"do":"move","from":[3,3],"to":[6,4],"result":"ok","asked":{"do":"move","x":6,"y":4}}],"tiles":[],"crew":[[3,3,100,10,2,1],[6,4,100,7,2,1],[6,4,100,9,2,1],[3,3,100,10,2,1]],"materials":14}],"evening":null,"night":{"crew":[[3,3,92,10,2,1],[6,4,100,7,2,1],[6,4,100,9,2,1],[3,3,92,10,2,1]],"tiles":[],"heat":20.134,"oxygen":7.706,"materials":14},"end_crew":[[3,3,92,10,2,1],[6,4,100,7,2,1],[6,4,100,9,2,1],[3,3,92,10,2,1]],"deaths":[],"respawns":[],"news":["Bo built a heater at (7, 3)","Cruz mined 4 materials at (3, 3)","Dia mined 3 materials at (3, 3)","Asha mined 3 materials at (3, 3)"],"gauges":{"temperature":-19.9,"oxygen":7.7,"water":0.0,"plants":0.0},"over":null,"empty":false},{"d":8,"forecast":"The vent at (7, 6) is rumbling and will erupt tonight.","talk":{"Asha":{"think_ms":5503,"why":"Ore at (3,3) gives +3 per mine, and I end at the base, which is safe from the vent and from storms.","say":"Asha: I'm mining ore at (3,3) twice, then going to base. The vent at (7,6) erupts tonight, so stay 2 or more tiles away. Only one person should build, and I suggest Bo builds a shelter at base."},"Dia":{"think_ms":4851,"why":"Ore at (3,3) gives +3 per mine, and I return to the base to sleep, which is 2 tiles from tonight's vent eruption at (7,6).","say":"Dia: I'm mining at (3,3) twice, then going to base to sleep. The vent at (7,6) erupts tonight, so stay 2+ tiles away. We'll have about 20 materials, so one of us should build a shelter (5)."},"Cruz":{"think_ms":6626,"why":"Materials are needed for more heaters and shelters, and ore at (3,3) gives 4 per mine for me. I'm refilling first and staying away from the vents.","say":"Cruz: refilled, then mining ore at (3,3). Vent (7,6) erupts tonight, so stay 2+ tiles away. We have 14 materials. Bo, please build one heater or shelter. Only one person should build."},"Bo":{"think_ms":9760,"why":"Refill, then add a heater at (5,5), which is 2 tiles from the vent at (7,6). The planet still needs a lot more warmth.","say":"Bo: I'm building a heater at (5,5). The vent at (7,6) erupts tonight, so stay at least 2 tiles away. That means keeping off (6-8, 5-7). Please mine ore, and sleep at the base."}},"beats":[{"acts":[{"n":0,"do":"mine","from":[3,3],"to":[3,3],"result":"mined 3 materials at (3, 3)","asked":{"do":"mine"}},{"n":1,"do":"refill","from":[6,4],"to":[6,4],"result":"ok","asked":{"do":"refill","who":"Bo"}},{"n":2,"do":"refill","from":[6,4],"to":[6,4],"result":"ok","asked":{"do":"refill"}},{"n":3,"do":"mine","from":[3,3],"to":[3,3],"result":"mined 3 materials at (3, 3)","asked":{"do":"mine"}}],"tiles":[],"crew":[[3,3,92,9,2,1],[6,4,100,12,2,1],[6,4,100,12,2,1],[3,3,92,9,2,1]],"materials":20},{"acts":[{"n":0,"do":"mine","from":[3,3],"to":[3,3],"result":"mined 3 materials at (3, 3)","asked":{"do":"mine"}},{"n":1,"do":"move","from":[6,4],"to":[5,5],"result":"ok","asked":{"do":"move","who":"Bo","x":5,"y":5}},{"n":2,"do":"move","from":[6,4],"to":[3,3],"result":"ok","asked":{"do":"move","x":3,"y":3}},{"n":3,"do":"mine","from":[3,3],"to":[3,3],"result":"mined 3 materials at (3, 3)","asked":{"do":"mine"}}],"tiles":[],"crew":[[3,3,92,8,2,1],[5,5,100,11,2,1],[3,3,100,11,2,1],[3,3,92,8,2,1]],"materials":26},{"acts":[{"n":0,"do":"move","from":[3,3],"to":[6,4],"result":"ok","asked":{"do":"move","x":6,"y":4}},{"n":1,"do":"build","from":[5,5],"to":[5,5],"result":"built a heater at (5, 5)","asked":{"do":"build","who":"Bo","machine":"heater","x":5,"y":5}},{"n":2,"do":"mine","from":[3,3],"to":[3,3],"result":"mined 4 materials at (3, 3)","asked":{"do":"mine"}},{"n":3,"do":"move","from":[3,3],"to":[6,4],"result":"ok","asked":{"do":"move","x":6,"y":4}}],"tiles":[[65,"b0H"]],"crew":[[6,4,92,7,2,1],[5,5,100,10,2,1],[3,3,100,10,2,1],[6,4,92,7,2,1]],"materials":23}],"evening":{"events":[{"kind":"eruption","at":[7,6],"text":"The vent at (7, 6) erupted"}],"tiles":[],"crew":[[6,4,92,7,2,1],[5,5,100,10,2,1],[3,3,100,10,2,1],[6,4,92,7,2,1]]},"night":{"crew":[[6,4,100,7,2,1],[5,5,94,10,2,1],[3,3,94,10,2,1],[6,4,100,7,2,1]],"tiles":[],"heat":26.223,"oxygen":8.902,"materials":23},"end_crew":[[6,4,100,7,2,1],[5,5,94,10,2,1],[3,3,94,10,2,1],[6,4,100,7,2,1]],"deaths":[],"respawns":[],"news":["Asha mined 3 materials at (3, 3)","Dia mined 3 materials at (3, 3)","Asha mined 3 materials at (3, 3)","Dia mined 3 materials at (3, 3)","Bo built a heater at (5, 5)","Cruz mined 4 materials at (3, 3)","The vent at (7, 6) erupted"],"gauges":{"temperature":-13.8,"oxygen":8.9,"water":0.0,"plants":0.0},"over":null,"empty":false},{"d":9,"forecast":"A storm will hit the middle tonight.","talk":{"Cruz":{"think_ms":5609,"why":"Mine ore at (3,3) first, then reach the base (6,4) before tonight's middle-band storm and refill my tank.","say":"Cruz: I mined at (3,3), then went to base and refilled. Storm hits the middle (y 3-5) tonight, so everyone should be at base or a shelter. We need a shelter. Only Bo should build."},"Dia":{"think_ms":7345,"why":"The storm hits the middle band tonight, so I'll refill my air and stay at the base, which is safe. Others can build.","say":"Dia: I'm refilling and staying at base tonight because the storm hits y 3-5. Everyone else, be at base or in a shelter by the end of the day. Bo, please build one heater with the 23 materials. I won't build."},"Asha":{"think_ms":6486,"why":"Mine 3 ore at (3,3) and return to base before the middle-band storm tonight.","say":"Asha: mining at (3,3), then back at base for the storm. Stay at base or out of y3-5 tonight. Bo, please build one heater or air plant. Keep away from the vents."},"Bo":{"think_ms":7409,"why":"More warmth is needed, and I must end at the base to be safe from tonight's middle-band storm.","say":"Bo: built a heater at (4,5), then back at base. Storm hits the middle (y3-5) tonight, so everyone be at base (6,4) or outside y3-5. Vent (7,6) is still a danger, so stay 2+ tiles away. Keep mining."}},"beats":[{"acts":[{"n":1,"do":"move","from":[5,5],"to":[4,5],"result":"ok","asked":{"do":"move","x":4,"y":5}},{"n":2,"do":"mine","from":[3,3],"to":[3,3],"result":"mined 4 materials at (3, 3)","asked":{"do":"mine"}},{"n":3,"do":"refill","from":[6,4],"to":[6,4],"result":"ok","asked":{"do":"refill","who":"Dia"}},{"n":0,"do":"move","from":[6,4],"to":[3,3],"result":"ok","asked":{"do":"move","x":3,"y":3}}],"tiles":[],"crew":[[3,3,100,6,2,1],[4,5,94,9,2,1],[3,3,94,9,2,1],[6,4,100,12,2,1]],"materials":27},{"acts":[{"n":1,"do":"build","from":[4,5],"to":[4,5],"result":"built a heater at (4, 5)","asked":{"do":"build","machine":"heater"}},{"n":2,"do":"move","from":[3,3],"to":[6,4],"result":"ok","asked":{"do":"move","x":6,"y":4}},{"n":3,"do":"rest","from":[6,4],"to":[6,4],"result":"ok","asked":{"do":"rest","who":"Dia"}},{"n":0,"do":"mine","from":[3,3],"to":[3,3],"result":"mined 3 materials at (3, 3)","asked":{"do":"mine"}}],"tiles":[[64,"b0H"]],"crew":[[3,3,100,5,2,1],[4,5,94,8,2,1],[6,4,94,8,2,1],[6,4,100,11,2,1]],"materials":23},{"acts":[{"n":1,"do":"move","from":[4,5],"to":[6,4],"result":"ok","asked":{"do":"move","x":6,"y":4}},{"n":2,"do":"refill","from":[6,4],"to":[6,4],"result":"ok","asked":{"do":"refill"}},{"n":3,"do":"wait","from":[6,4],"to":[6,4],"result":"ok","asked":{"do":"wait"}},{"n":0,"do":"move","from":[3,3],"to":[6,4],"result":"ok","asked":{"do":"move","x":6,"y":4}}],"tiles":[],"crew":[[6,4,100,4,2,1],[6,4,94,7,2,1],[6,4,94,12,2,1],[6,4,100,10,2,1]],"materials":23}],"evening":{"events":[{"kind":"storm","band":"middle","text":"A storm hit the middle"}],"tiles":[],"crew":[[6,4,100,4,2,1],[6,4,94,7,2,1],[6,4,94,12,2,1],[6,4,100,10,2,1]]},"night":{"crew":[[6,4,100,4,2,1],[6,4,100,7,2,1],[6,4,100,12,2,1],[6,4,100,10,2,1]],"tiles":[],"heat":32.925,"oxygen":10.073,"materials":23},"end_crew":[[6,4,100,4,2,1],[6,4,100,7,2,1],[6,4,100,12,2,1],[6,4,100,10,2,1]],"deaths":[],"respawns":[],"news":["Cruz mined 4 materials at (3, 3)","Bo built a heater at (4, 5)","Asha mined 3 materials at (3, 3)","A storm hit the middle"],"gauges":{"temperature":-7.1,"oxygen":10.1,"water":0.0,"plants":0.0},"over":null,"empty":false},{"d":10,"forecast":"Nothing expected.","talk":{"Cruz":{"think_ms":5585,"why":"Ore at (3,3) gives 4 materials per mine, which funds more heaters and air plants. No storm is forecast and the vents are far away.","say":"Cruz: mining ore at (3,3) today, about 8 materials. Bo, please build a heater or air plant with the stock. Stay 2+ tiles from vents (0,5) and (7,6)."},"Asha":{"think_ms":6910,"why":"Tank is low, so I refill first. Then I add a heater on bare ground at (4,3), away from the vents, because the planet is still too cold.","say":"Asha: I refilled and am building a heater at (4,3). Bo, please build a shelter (5) with the rest. Stay away from the vents at (0,5) and (7,6)."},"Dia":{"think_ms":6127,"why":"No storm is forecast, so I can mine the ore at (3,3) for +3 materials per mine to fund more heaters.","say":"Dia: I'm mining ore at (3,3) today. Bo, please build a heater or air plant with the materials. Stay 2+ tiles from the vents at (0,5) and (7,6)."},"Bo":{"think_ms":7668,"why":"No storm forecast; warming is the bottleneck, so I'm adding a heater next to base and returning to base to stay safe.","say":"Bo: building a heater at (6,5), then back at base. 16 materials left after. Keep mining ore, and Cruz please build a shelter if we have spare materials. Stay away from the vents."}},"beats":[{"acts":[{"n":2,"do":"move","from":[6,4],"to":[3,3],"result":"ok","asked":{"do":"move","x":3,"y":3}},{"n":3,"do":"move","from":[6,4],"to":[3,3],"result":"ok","asked":{"do":"move","x":3,"y":3}},{"n":0,"do":"refill","from":[6,4],"to":[6,4],"result":"ok","asked":{"do":"refill"}},{"n":1,"do":"move","from":[6,4],"to":[6,5],"result":"ok","asked":{"do":"move","x":6,"y":5}}],"tiles":[],"crew":[[6,4,100,12,2,1],[6,5,100,6,2,1],[3,3,100,11,2,1],[3,3,100,9,2,1]],"materials":23},{"acts":[{"n":2,"do":"mine","from":[3,3],"to":[3,3],"result":"mined 4 materials at (3, 3)","asked":{"do":"mine"}},{"n":3,"do":"mine","from":[3,3],"to":[3,3],"result":"mined 3 materials at (3, 3)","asked":{"do":"mine"}},{"n":0,"do":"move","from":[6,4],"to":[4,3],"result":"ok","asked":{"do":"move","x":4,"y":3}},{"n":1,"do":"build","from":[6,5],"to":[6,5],"result":"built a heater at (6, 5)","asked":{"do":"build","machine":"heater"}}],"tiles":[[66,"b0H"]],"crew":[[4,3,100,11,2,1],[6,5,100,5,2,1],[3,3,100,10,2,1],[3,3,100,8,2,1]],"materials":23},{"acts":[{"n":2,"do":"mine","from":[3,3],"to":[3,3],"result":"mined 4 materials at (3, 3)","asked":{"do":"mine"}},{"n":3,"do":"mine","from":[3,3],"to":[3,3],"result":"mined 3 materials at (3, 3)","asked":{"do":"mine"}},{"n":0,"do":"build","from":[4,3],"to":[4,3],"result":"built a heater at (4, 3)","asked":{"do":"build","machine":"heater"}},{"n":1,"do":"move","from":[6,5],"to":[6,4],"result":"ok","asked":{"do":"move","x":6,"y":4}}],"tiles":[[40,"b0H"]],"crew":[[4,3,100,10,2,1],[6,4,100,4,2,1],[3,3,100,9,2,1],[3,3,100,7,2,1]],"materials":21}],"evening":{"events":[{"kind":"meteors","impacts":[{"at":[7,3],"wrecked":"heater"},{"at":[3,5],"wrecked":null},{"at":[8,2],"wrecked":null},{"at":[7,1],"wrecked":null},{"at":[7,0],"wrecked":null}],"text":"A meteor hit (7, 3) and wrecked the heater; A meteor hit (3, 5); A meteor hit (8, 2); A meteor hit (7, 1); A meteor hit (7, 0)"}],"tiles":[[43,"b0-"]],"crew":[[4,3,100,10,2,1],[6,4,100,4,2,1],[3,3,100,9,2,1],[3,3,100,7,2,1]]},"night":{"crew":[[4,3,98,10,2,1],[6,4,100,4,2,1],[3,3,98,9,2,1],[3,3,98,7,2,1]],"tiles":[[48,"w0-"],[50,"w0-"],[52,"w0-"]],"heat":40.191,"oxygen":11.222,"materials":21},"end_crew":[[4,3,98,10,2,1],[6,4,100,4,2,1],[3,3,98,9,2,1],[3,3,98,7,2,1]],"deaths":[],"respawns":[],"news":["Cruz mined 4 materials at (3, 3)","Dia mined 3 materials at (3, 3)","Bo built a heater at (6, 5)","Cruz mined 4 materials at (3, 3)","Dia mined 3 materials at (3, 3)","Asha built a heater at (4, 3)","A meteor hit (7, 3) and wrecked the heater","A meteor hit (3, 5)","A meteor hit (8, 2)","A meteor hit (7, 1)","A meteor hit (7, 0)"],"gauges":{"temperature":0.2,"oxygen":11.2,"water":2.8,"plants":0.0},"over":null,"empty":false},{"d":11,"forecast":"The vent at (0, 5) is rumbling and will erupt tonight.","talk":{"Asha":{"think_ms":5754,"why":"Water at (2,4) and (4,4) is next to bare ground (3,4) at 8 C, so I can start the first plants there. They also cover two neighbouring tiles.","say":"Asha: I'm planting at (3,4) next to the water. Keep clear of the vents at (0,5) and (7,6). It erupts at (0,5) tonight. Please build a shelter with the spare materials, and refill at base."},"Cruz":{"think_ms":6702,"why":"We have no shelter and storms keep hitting the middle band. I mine once, then build one at (3,4) so the ore tile stays free.","say":"Cruz: Shelter going up at (3,4). Shelter up after mining. Stay 2+ tiles from the vent at (0,5), which erupts tonight. Sleep at base or shelter."},"Dia":{"think_ms":6463,"why":"Plants are at 0%, and (3,3) and (3,4) are warm bare ground with water within 2 tiles, so I'm planting both. They are also well away from tonight's vent.","say":"Dia: I'm planting at (3,3) and (3,4), next to the water. Vent (0,5) erupts tonight, so stay 2+ tiles away. Please plant on bare ground near water above 0 C. Bo, a shelter would help."},"Bo":{"think_ms":10559,"why":"Oxygen is at 11.2% and needs 18%, so I'm adding an air plant on the free tile next to the base. I'm returning to base afterward for the night and storm safety.","say":"Bo: built an air plant at (7,3) (7 materials). About 14 left. Please build a shelter (3 for me) and another heater. Stay away from the vent at (0,5) tonight. Be at base for storms."}},"beats":[{"acts":[{"n":3,"do":"plant","from":[3,3],"to":[3,3],"result":"could not plant at (3, 3): it needs bare ground above 0 C with water within 2 tiles","asked":{"do":"plant","who":"Dia"}},{"n":0,"do":"move","from":[4,3],"to":[3,4],"result":"ok","asked":{"do":"move","x":3,"y":4}},{"n":1,"do":"move","from":[6,4],"to":[7,3],"result":"ok","asked":{"do":"move","who":"Bo","x":7,"y":3}},{"n":2,"do":"mine","from":[3,3],"to":[3,3],"result":"mined 4 materials at (3, 3)","asked":{"do":"mine"}}],"tiles":[],"crew":[[3,4,98,9,2,1],[7,3,100,3,2,1],[3,3,98,8,2,1],[3,3,98,6,2,1]],"materials":25},{"acts":[{"n":3,"do":"move","from":[3,3],"to":[3,4],"result":"ok","asked":{"do":"move","who":"Dia","x":3,"y":4}},{"n":0,"do":"plant","from":[3,4],"to":[3,4],"result":"planted 3 tiles at (3, 4)","asked":{"do":"plant"}},{"n":1,"do":"build","from":[7,3],"to":[7,3],"result":"built an air_plant at (7, 3)","asked":{"do":"build","who":"Bo","machine":"air_plant"}},{"n":2,"do":"move","from":[3,3],"to":[3,4],"result":"ok","asked":{"do":"move","x":3,"y":4}}],"tiles":[[38,"b1-"],[43,"b0A"],[51,"b1-"],[63,"b1-"]],"crew":[[3,4,98,8,2,1],[7,3,100,2,2,1],[3,4,98,7,2,1],[3,4,98,5,2,1]],"materials":18},{"acts":[{"n":3,"do":"plant","from":[3,4],"to":[3,4],"result":"could not plant at (3, 4): it needs bare ground above 0 C with water within 2 tiles","asked":{"do":"plant","who":"Dia"}},{"n":0,"do":"wait","from":[3,4],"to":[3,4],"result":"ok","asked":{"do":"wait"}},{"n":1,"do":"move","from":[7,3],"to":[6,4],"result":"ok","asked":{"do":"move","who":"Bo","x":6,"y":4}},{"n":2,"do":"build","from":[3,4],"to":[3,4],"result":"could not build shelter at (3, 4): the tile is not free land","asked":{"do":"build","machine":"shelter"}}],"tiles":[],"crew":[[3,4,98,7,2,1],[6,4,100,1,2,1],[3,4,98,6,2,1],[3,4,98,4,2,1]],"materials":18}],"evening":{"events":[{"kind":"eruption","at":[0,5],"text":"The vent at (0, 5) erupted"}],"tiles":[],"crew":[[3,4,98,7,2,1],[6,4,100,1,2,1],[3,4,98,6,2,1],[3,4,98,4,2,1]]},"night":{"crew":[[3,4,98,7,2,1],[6,4,100,1,2,1],[3,4,98,6,2,1],[3,4,98,4,2,1]],"tiles":[[62,"w0-"]],"heat":46.876,"oxygen":12.834,"materials":18},"end_crew":[[3,4,98,7,2,1],[6,4,100,1,2,1],[3,4,98,6,2,1],[3,4,98,4,2,1]],"deaths":[],"respawns":[],"news":["Dia could not plant at (3, 3): it needs bare ground above 0 C with water within 2 tiles","Cruz mined 4 materials at (3, 3)","Asha planted 3 tiles at (3, 4)","Bo built an air_plant at (7, 3)","Dia could not plant at (3, 4): it needs bare ground above 0 C with water within 2 tiles","Cruz could not build shelter at (3, 4): the tile is not free land","The vent at (0, 5) erupted"],"gauges":{"temperature":6.9,"oxygen":12.8,"water":3.7,"plants":5.0},"over":null,"empty":false},{"d":12,"forecast":"A storm will hit the south tonight.","talk":{"Bo":{"think_ms":7420,"why":"Temperature is still under 10 C, so I'll refill my tank and then build a heater on bare ground at (9,4), away from the vents.","say":"Bo: I'm building a heater at (9,4) and will have about 11 materials left. Someone please build a shelter with them. Stay away from the vents at (0,5) and (7,6). Sleep at base tonight because of the south storm."},"Dia":{"think_ms":7146,"why":"Air is at 4, so I'm refilling at base first. Then I'll go to (1,4), which is bare ground next to water, so I can plant there tomorrow. Both spots are outside tonight's south storm band.","say":"Dia: refilled at base, now at (1,4) to plant. The storm hits the south tonight, so stay at y 3-5. Bo, please refill. A shelter and more water would help."},"Cruz":{"think_ms":8388,"why":"Temperature is just under the 10 C goal, so another heater helps. I then end at the base for the night and to refill tomorrow.","say":"Cruz: Built a heater at (3,2) and went back to base. 9 materials are left. I can't build a shelter on sprouts, so we need a bare tile for it. The storm hits the south tonight, so stay at y<=5."},"Asha":{"think_ms":11303,"why":"Plant on bare warm ground at (2,2) near water, covering neighbors, then head toward base to refill.","say":"Asha: planted at (2,2). Tiles (3,3),(3,4) are ore/sprouts, so plant on bare ground like (1,3),(3,2). Avoid (1,4),(1,5) near the vent. Refill at base, and please build a shelter."}},"beats":[{"acts":[{"n":0,"do":"move","from":[3,4],"to":[2,2],"result":"ok","asked":{"do":"move","who":"Asha","x":2,"y":2}},{"n":1,"do":"refill","from":[6,4],"to":[6,4],"result":"ok","asked":{"do":"refill","who":"Bo"}},{"n":2,"do":"move","from":[3,4],"to":[3,2],"result":"ok","asked":{"do":"move","x":3,"y":2}},{"n":3,"do":"move","from":[3,4],"to":[6,4],"result":"ok","asked":{"do":"move","x":6,"y":4}}],"tiles":[],"crew":[[2,2,98,6,2,1],[6,4,100,12,2,1],[3,2,98,5,2,1],[6,4,98,3,2,1]],"materials":18},{"acts":[{"n":0,"do":"plant","from":[2,2],"to":[2,2],"result":"planted 3 tiles at (2, 2)","asked":{"do":"plant","who":"Asha","x":2,"y":2}},{"n":1,"do":"move","from":[6,4],"to":[9,4],"result":"ok","asked":{"do":"move","who":"Bo","x":9,"y":4}},{"n":2,"do":"build","from":[3,2],"to":[3,2],"result":"could not build heater at (3, 2): the tile is not free land","asked":{"do":"build","machine":"heater"}},{"n":3,"do":"refill","from":[6,4],"to":[6,4],"result":"ok","asked":{"do":"refill"}}],"tiles":[[25,"b1-"],[26,"b1-"],[27,"b1-"]],"crew":[[2,2,98,5,2,1],[9,4,100,11,2,1],[3,2,98,4,2,1],[6,4,98,12,2,1]],"materials":18},{"acts":[{"n":0,"do":"move","from":[2,2],"to":[5,4],"result":"ok","asked":{"do":"move","who":"Asha","x":5,"y":4}},{"n":1,"do":"build","from":[9,4],"to":[9,4],"result":"built a heater at (9, 4)","asked":{"do":"build","who":"Bo","machine":"heater"}},{"n":2,"do":"move","from":[3,2],"to":[6,4],"result":"ok","asked":{"do":"move","x":6,"y":4}},{"n":3,"do":"move","from":[6,4],"to":[1,4],"result":"ok","asked":{"do":"move","x":1,"y":4}}],"tiles":[[57,"b0H"]],"crew":[[5,4,98,4,2,1],[9,4,100,10,2,1],[6,4,98,3,2,1],[1,4,98,11,2,1]],"materials":11}],"evening":{"events":[{"kind":"storm","band":"south","text":"A storm hit the south"}],"tiles":[],"crew":[[5,4,98,4,2,1],[9,4,100,10,2,1],[6,4,98,3,2,1],[1,4,98,11,2,1]]},"night":{"crew":[[5,4,98,4,2,1],[9,4,100,10,2,1],[6,4,100,3,2,1],[1,4,98,11,2,1]],"tiles":[[28,"w0-"],[30,"w0-"],[31,"w0-"],[81,"w0-"]],"heat":54.126,"oxygen":14.449,"materials":11},"end_crew":[[5,4,98,4,2,1],[9,4,100,10,2,1],[6,4,100,3,2,1],[1,4,98,11,2,1]],"deaths":[],"respawns":[],"news":["Asha planted 3 tiles at (2, 2)","Cruz could not build heater at (3, 2): the tile is not free land","Bo built a heater at (9, 4)","A storm hit the south"],"gauges":{"temperature":14.1,"oxygen":14.4,"water":7.4,"plants":10.0},"over":null,"empty":false},{"d":13,"forecast":"Nothing expected.","talk":{"Asha":{"think_ms":6651,"why":"My air is 4, so I need to refill at the base. It is next to me at (6,4).","say":"Asha: I'm refilling at base. Bo or Cruz, please build a shelter (5) on bare ground, for example (9,3). Don't build it at (7,5), because that's next to the vent at (7,6). Plant only on bare tiles near water."},"Bo":{"think_ms":8107,"why":"Oxygen is the lagging goal, so I'm adding an air plant on bare ground at (9,3). It costs 7 for me.","say":"Bo: Built an air plant at (9,3). 4 materials are left. Please mine so we can build a shelter on bare ground like (7,5). Refill at base. Stay away from the vents."},"Cruz":{"think_ms":8021,"why":"My tank was at 3, so I refill first. Then I mine the ore at (8,5), which gives 4 materials, for more building stock.","say":"Cruz: Refilled, then mined the ore at (8,5), so we should have about 15 materials. Tomorrow I'll build a shelter on bare ground like (9,3) or (9,5). Stay clear of the vent at (7,6)."},"Dia":{"think_ms":9050,"why":"(1,4) is adjacent to the vent at (0,5), so I'm leaving. I'll plant on bare (1,3), which is next to water, then sleep at base.","say":"Dia: I planted at (1,3) and I'm sleeping at base. Stay 2+ tiles from the vents. We have 11 materials, so please put a shelter on a bare tile near base. Asha and Cruz, refill your air."}},"beats":[{"acts":[{"n":1,"do":"move","from":[9,4],"to":[9,3],"result":"ok","asked":{"do":"move","x":9,"y":3}},{"n":2,"do":"refill","from":[6,4],"to":[6,4],"result":"ok","asked":{"do":"refill"}},{"n":3,"do":"move","from":[1,4],"to":[1,3],"result":"ok","asked":{"do":"move","who":"Dia","x":1,"y":3}},{"n":0,"do":"move","from":[5,4],"to":[6,4],"result":"ok","asked":{"do":"move","who":"Asha","x":6,"y":4}}],"tiles":[],"crew":[[6,4,98,3,2,1],[9,3,100,9,2,1],[6,4,100,12,2,1],[1,3,98,10,2,1]],"materials":11},{"acts":[{"n":1,"do":"build","from":[9,3],"to":[9,3],"result":"built an air_plant at (9, 3)","asked":{"do":"build","machine":"air_plant"}},{"n":2,"do":"move","from":[6,4],"to":[8,5],"result":"ok","asked":{"do":"move","x":8,"y":5}},{"n":3,"do":"plant","from":[1,3],"to":[1,3],"result":"planted 1 tile at (1, 3)","asked":{"do":"plant","who":"Dia","x":1,"y":3}},{"n":0,"do":"refill","from":[6,4],"to":[6,4],"result":"ok","asked":{"do":"refill","who":"Asha"}}],"tiles":[[37,"b1-"],[45,"b0A"]],"crew":[[6,4,98,12,2,1],[9,3,100,8,2,1],[8,5,100,11,2,1],[1,3,98,9,2,1]],"materials":4},{"acts":[{"n":1,"do":"rest","from":[9,3],"to":[9,3],"result":"ok","asked":{"do":"rest"}},{"n":2,"do":"mine","from":[8,5],"to":[8,5],"result":"mined 4 materials at (8, 5)","asked":{"do":"mine"}},{"n":3,"do":"move","from":[1,3],"to":[6,4],"result":"ok","asked":{"do":"move","who":"Dia","x":6,"y":4}},{"n":0,"do":"rest","from":[6,4],"to":[6,4],"result":"ok","asked":{"do":"rest","who":"Asha"}}],"tiles":[],"crew":[[6,4,100,11,2,1],[9,3,100,7,2,1],[8,5,100,10,2,1],[6,4,98,8,2,1]],"materials":8}],"evening":{"events":[{"kind":"meteors","impacts":[{"at":[9,5],"wrecked":null},{"at":[9,8],"wrecked":null},{"at":[6,1],"wrecked":null},{"at":[4,8],"wrecked":null},{"at":[6,4],"wrecked":null}],"text":"A meteor hit (9, 5); A meteor hit (9, 8); A meteor hit (6, 1); A meteor hit (4, 8); A meteor hit (6, 4)"}],"tiles":[],"crew":[[6,4,100,11,2,1],[9,3,100,7,2,1],[8,5,65,10,2,1],[6,4,98,8,2,1]]},"night":{"crew":[[6,4,100,11,2,1],[9,3,100,7,2,1],[8,5,65,10,2,1],[6,4,100,8,2,1]],"tiles":[[12,"w0-"],[13,"w0-"],[16,"w0-"],[17,"w0-"],[18,"w0-"],[19,"w0-"],[20,"w0-"],[21,"w0-"],[22,"w0-"],[23,"w0-"],[38,"b2-"],[49,"b1-"],[51,"b2-"],[63,"b2-"],[84,"w0-"],[85,"w0-"],[86,"w0-"],[87,"w0-"],[88,"w0-"],[89,"w0-"],[90,"w0-"],[92,"w0-"],[93,"w0-"],[94,"w0-"],[95,"w0-"]],"heat":60.796,"oxygen":16.494,"materials":8},"end_crew":[[6,4,100,11,2,1],[9,3,100,7,2,1],[8,5,65,10,2,1],[6,4,100,8,2,1]],"deaths":[],"respawns":[],"news":["Bo built an air_plant at (9, 3)","Dia planted 1 tile at (1, 3)","Cruz mined 4 materials at (8, 5)","A meteor hit (9, 5)","A meteor hit (9, 8)","A meteor hit (6, 1)","A meteor hit (4, 8)","A meteor hit (6, 4)"],"gauges":{"temperature":20.8,"oxygen":16.5,"water":26.9,"plants":13.3},"over":null,"empty":false},{"d":14,"forecast":"Nothing expected.","talk":{"Cruz":{"think_ms":6503,"why":"Mine the ore for 4 materials, then build a shelter on bare ground at (9,5), which is 2 tiles from the vent.","say":"Cruz: Mined the ore at (8,5), then built a shelter at (9,5). Materials should be about 7 after that. Stay 2+ tiles from the vents at (7,6) and (0,5). Plant on bare tiles near water."},"Bo":{"think_ms":7716,"why":"Oxygen is 16.5% and needs 18%, and temperature and water are already fine. Another air plant at (10,3) costs 7 and raises oxygen faster.","say":"Bo: Refilled at (9,3), then built an air plant at (10,3). Materials are about 1 now, so please mine ore (9,2), (10,2) and (8,5). Then build a shelter on bare ground. Stay away from the vents. Plant only near water."},"Asha":{"think_ms":7253,"why":"Plants are the biggest gap, so I'm planting on bare ground next to water at (3,6). It covers its neighbours and is far from the vents.","say":"Asha: Planting at (3,6) in the south. Vents are at (0,5) and (7,6), so stay 2 or more tiles away. We still need a shelter. Please plant on bare tiles near water, such as (2,6), (4,6) and (5,6)."},"Dia":{"think_ms":9079,"why":"Plants are the biggest gap (13% vs 40%), so I'm planting on bare ground by water at (8,2), then ending on an air plant tile to refill next time.","say":"Dia: Planted at (8,2). We have 8 materials, so someone please build a shelter on bare ground away from the vents, like (10,3). Refill at air plants, because the base only has 11 air left."}},"beats":[{"acts":[{"n":2,"do":"mine","from":[8,5],"to":[8,5],"result":"mined 4 materials at (8, 5)","asked":{"do":"mine"}},{"n":3,"do":"move","from":[6,4],"to":[8,2],"result":"ok","asked":{"do":"move","who":"Dia","x":8,"y":2}},{"n":0,"do":"move","from":[6,4],"to":[3,6],"result":"ok","asked":{"do":"move","x":3,"y":6}},{"n":1,"do":"refill","from":[9,3],"to":[9,3],"result":"ok","asked":{"do":"refill"}}],"tiles":[],"crew":[[3,6,100,10,2,1],[9,3,100,12,2,1],[8,5,65,9,2,1],[8,2,100,7,2,1]],"materials":12},{"acts":[{"n":2,"do":"move","from":[8,5],"to":[9,5],"result":"ok","asked":{"do":"move","x":9,"y":5}},{"n":3,"do":"plant","from":[8,2],"to":[8,2],"result":"planted 1 tile at (8, 2)","asked":{"do":"plant","who":"Dia"}},{"n":0,"do":"plant","from":[3,6],"to":[3,6],"result":"planted 3 tiles at (3, 6)","asked":{"do":"plant","x":3,"y":6}},{"n":1,"do":"move","from":[9,3],"to":[10,3],"result":"ok","asked":{"do":"move","x":10,"y":3}}],"tiles":[[32,"b1-"],[74,"b1-"],[75,"b1-"],[76,"b1-"]],"crew":[[3,6,100,9,2,1],[10,3,100,11,2,1],[9,5,65,8,2,1],[8,2,100,6,2,1]],"materials":12},{"acts":[{"n":2,"do":"build","from":[9,5],"to":[9,5],"result":"built a shelter at (9, 5)","asked":{"do":"build","machine":"shelter"}},{"n":3,"do":"move","from":[8,2],"to":[8,3],"result":"ok","asked":{"do":"move","who":"Dia","x":8,"y":3}},{"n":0,"do":"rest","from":[3,6],"to":[3,6],"result":"ok","asked":{"do":"rest"}},{"n":1,"do":"build","from":[10,3],"to":[10,3],"result":"built an air_plant at (10, 3)","asked":{"do":"build","machine":"air_plant"}}],"tiles":[[46,"b0A"],[69,"b0S"]],"crew":[[3,6,100,8,2,1],[10,3,100,10,2,1],[9,5,65,7,2,1],[8,3,100,5,2,1]],"materials":0}],"evening":{"events":[{"kind":"meteors","impacts":[{"at":[8,5],"wrecked":null},{"at":[8,0],"wrecked":null},{"at":[6,3],"wrecked":"heater"},{"at":[5,2],"wrecked":"heater"},{"at":[0,8],"wrecked":null}],"text":"A meteor hit (8, 5); A meteor hit (8, 0); A meteor hit (6, 3) and wrecked the heater; A meteor hit (5, 2) and wrecked the heater; A meteor hit (0, 8)"}],"tiles":[[29,"o0-"],[42,"b0-"]],"crew":[[3,6,100,8,2,1],[10,3,100,10,2,1],[9,5,30,7,2,1],[8,3,100,5,2,1]]},"night":{"crew":[[3,6,100,8,2,1],[10,3,100,10,2,1],[9,5,50,7,2,1],[8,3,100,5,2,1]],"tiles":[[0,"w0-"],[1,"w0-"],[2,"w0-"],[3,"w0-"],[4,"w0-"],[5,"w0-"],[6,"w0-"],[7,"w0-"],[8,"w0-"],[9,"w0-"],[10,"w0-"],[11,"w0-"],[15,"b1-"],[25,"b2-"],[26,"b2-"],[27,"b2-"],[96,"w0-"],[99,"w0-"],[100,"w0-"],[102,"w0-"],[103,"w0-"],[104,"w0-"],[105,"w0-"]],"heat":64.732,"oxygen":19.044,"materials":0},"end_crew":[[3,6,100,8,2,1],[10,3,100,10,2,1],[9,5,50,7,2,1],[8,3,100,5,2,1]],"deaths":[],"respawns":[],"news":["Cruz mined 4 materials at (8, 5)","Dia planted 1 tile at (8, 2)","Asha planted 3 tiles at (3, 6)","Cruz built a shelter at (9, 5)","Bo built an air_plant at (10, 3)","A meteor hit (8, 5)","A meteor hit (8, 0)","A meteor hit (6, 3) and wrecked the heater","A meteor hit (5, 2) and wrecked the heater","A meteor hit (0, 8)"],"gauges":{"temperature":24.7,"oxygen":19.0,"water":44.4,"plants":21.7},"over":null,"empty":false},{"d":15,"forecast":"A storm will hit the north tonight.","talk":{"Dia":{"think_ms":6323,"why":"Plants are the lagging goal at 21.7%, and (6,3) is bare ground next to water. It's also outside the northern storm band.","say":"Dia: Planted at (6,3). O2 is 19%, so actions no longer use air. Stay at y=3 or lower tonight because of the north storm. Please plant on bare tiles near water, such as (10,4), (11,3) and (5,6). Stay 2+ tiles from the vents."},"Asha":{"think_ms":6683,"why":"Oxygen and temperature are good, so I'm adding plants on bare ground near water at (5,6). It's 2 tiles from the vent at (7,6).","say":"Asha: Planting at (5,6). Storm tonight in the north, so stay south of y=3 or in a shelter. Vents are at (0,5) and (7,6), so stay 2+ tiles away. We only need more plants now. Don't build more heaters, because the temperature is at 24.7."},"Cruz":{"think_ms":7177,"why":"Plants are the bottleneck, and (10,5) is bare ground next to water. I'm at 50 health, so I rest afterward, and the middle band is safe from the northern storm.","say":"Cruz: Planted at (10,5) and resting. Materials are 0, so mine ore if you can (not (8,5), it's next to the vent). Plant on bare tiles near water. The storm hits the north tonight, so stay out of y 0-2."},"Bo":{"think_ms":7788,"why":"Oxygen goal is met, so plants are the bottleneck. I'm planting on bare ground within 2 tiles of water at (9,6), then moving to a spot where I can plant tomorrow. I'm staying out of the north storm band.","say":"Bo: O2 is 19%, so plants are the only goal left. Plant on bare tiles near water, such as (10,4), (10,5), (10,6) and (11,5). Stay out of y 0-2 tonight. Don't build more heaters, because temperature is 24.7 and near the cap."}},"beats":[{"acts":[{"n":3,"do":"move","from":[8,3],"to":[6,3],"result":"ok","asked":{"do":"move","who":"Dia","x":6,"y":3}},{"n":0,"do":"move","from":[3,6],"to":[5,6],"result":"ok","asked":{"do":"move","x":5,"y":6}},{"n":1,"do":"move","from":[10,3],"to":[10,4],"result":"ok","asked":{"do":"move","x":10,"y":4}},{"n":2,"do":"move","from":[9,5],"to":[10,5],"result":"ok","asked":{"do":"move","x":10,"y":5}}],"tiles":[],"crew":[[5,6,100,8,2,1],[10,4,100,10,2,1],[10,5,50,7,2,1],[6,3,100,5,2,1]],"materials":0},{"acts":[{"n":3,"do":"plant","from":[6,3],"to":[6,3],"result":"planted 1 tile at (6, 3)","asked":{"do":"plant","who":"Dia","x":6,"y":3}},{"n":0,"do":"plant","from":[5,6],"to":[5,6],"result":"planted 2 tiles at (5, 6)","asked":{"do":"plant"}},{"n":1,"do":"plant","from":[10,4],"to":[10,4],"result":"planted 1 tile at (10, 4)","asked":{"do":"plant"}},{"n":2,"do":"plant","from":[10,5],"to":[10,5],"result":"planted 1 tile at (10, 5)","asked":{"do":"plant"}}],"tiles":[[42,"b1-"],[58,"b1-"],[70,"b1-"],[77,"b1-"],[78,"b1-"]],"crew":[[5,6,100,8,2,1],[10,4,100,10,2,1],[10,5,50,7,2,1],[6,3,100,5,2,1]],"materials":0},{"acts":[{"n":3,"do":"wait","from":[6,3],"to":[6,3],"result":"ok","asked":{"do":"wait"}},{"n":0,"do":"wait","from":[5,6],"to":[5,6],"result":"ok","asked":{"do":"wait"}},{"n":1,"do":"move","from":[10,4],"to":[10,5],"result":"ok","asked":{"do":"move","x":10,"y":5}},{"n":2,"do":"rest","from":[10,5],"to":[10,5],"result":"ok","asked":{"do":"rest"}}],"tiles":[],"crew":[[5,6,100,8,2,1],[10,5,100,10,2,1],[10,5,60,7,2,1],[6,3,100,5,2,1]],"materials":0}],"evening":{"events":[{"kind":"storm","band":"north","text":"A storm hit the north"}],"tiles":[],"crew":[[5,6,100,8,2,1],[10,5,100,10,2,1],[10,5,60,7,2,1],[6,3,100,5,2,1]]},"night":{"crew":[[5,6,100,8,2,1],[10,5,100,10,2,1],[10,5,60,7,2,1],[6,3,100,5,2,1]],"tiles":[[14,"b1-"],[24,"b1-"],[37,"b2-"]],"heat":68.354,"oxygen":21.651,"materials":0},"end_crew":[[5,6,100,8,2,1],[10,5,100,10,2,1],[10,5,60,7,2,1],[6,3,100,5,2,1]],"deaths":[],"respawns":[],"news":["Dia planted 1 tile at (6, 3)","Asha planted 2 tiles at (5, 6)","Bo planted 1 tile at (10, 4)","Cruz planted 1 tile at (10, 5)","A storm hit the north"],"gauges":{"temperature":28.4,"oxygen":21.7,"water":44.4,"plants":33.3},"over":null,"empty":false},{"d":16,"forecast":"Nothing expected.","talk":{"Asha":{"think_ms":6318,"why":"Temperature is 28.4, above the 25 limit, so I'm removing one heater at (5,5). I'll plant on the freed tile.","say":"Temp is 28.4, over 25. I'm removing the heater at (5,5) and planting there. Don't build heaters. If temp is still above 25 tomorrow, remove another one. Keep planting on bare tiles near water."},"Dia":{"think_ms":6482,"why":"Temperature is 28.4, above the 25 cap, so I'm removing the heater at (5,4). Then I'll plant on the freed tile, which is bare, warm and near water.","say":"Dia: Temp is 28.4, which is too hot. I removed the heater at (5,4) and planted there. Don't build heaters. Remove another if it's still above 25. Keep planting near water."},"Bo":{"think_ms":6983,"why":"Temperature is 28.4, above the 25 cap, so I'm removing the heater at (9,4). Then I'll plant on the freed tile, which is near water.","say":"Bo: Temp is 28.4, too hot. I'm removing the heater at (9,4) and planting there. Others: remove heaters at (7,4), (6,5) and (5,5) if it's still above 25, then plant on those tiles. Stay 2+ tiles from the vents."},"Cruz":{"think_ms":8161,"why":"Plants are short of 40%, so I'll plant on bare ground next to water at (11,5). Then I'll rest to recover health.","say":"Cruz: Planted at (11,5). Temp is 28.4, above the 25 cap. Bo, please remove a heater, for example one near (9,4) or (8,4). Everyone else keep planting on bare tiles: (11,4), (11,3), (10,6), (11,6)."}},"beats":[{"acts":[{"n":0,"do":"move","from":[5,6],"to":[5,5],"result":"ok","asked":{"do":"move","who":"Asha","x":5,"y":5}},{"n":1,"do":"move","from":[10,5],"to":[9,4],"result":"ok","asked":{"do":"move","x":9,"y":4}},{"n":2,"do":"move","from":[10,5],"to":[11,5],"result":"ok","asked":{"do":"move","who":"Cruz","x":11,"y":5}},{"n":3,"do":"move","from":[6,3],"to":[5,4],"result":"ok","asked":{"do":"move","who":"Dia","x":5,"y":4}}],"tiles":[],"crew":[[5,5,100,8,2,1],[9,4,100,10,2,1],[11,5,60,7,2,1],[5,4,100,5,2,1]],"materials":0},{"acts":[{"n":0,"do":"remove","from":[5,5],"to":[5,5],"result":"removed the heater at (5, 5)","asked":{"do":"remove","who":"Asha"}},{"n":1,"do":"remove","from":[9,4],"to":[9,4],"result":"removed the heater at (9, 4)","asked":{"do":"remove"}},{"n":2,"do":"plant","from":[11,5],"to":[11,5],"result":"planted 1 tile at (11, 5)","asked":{"do":"plant","who":"Cruz"}},{"n":3,"do":"remove","from":[5,4],"to":[5,4],"result":"removed the heater at (5, 4)","asked":{"do":"remove"}}],"tiles":[[53,"b0-"],[57,"b0-"],[65,"b0-"],[71,"b1-"]],"crew":[[5,5,100,8,2,1],[9,4,100,10,2,1],[11,5,60,7,2,1],[5,4,100,5,2,1]],"materials":12},{"acts":[{"n":0,"do":"plant","from":[5,5],"to":[5,5],"result":"planted 2 tiles at (5, 5)","asked":{"do":"plant","who":"Asha"}},{"n":1,"do":"plant","from":[9,4],"to":[9,4],"result":"planted 1 tile at (9, 4)","asked":{"do":"plant"}},{"n":2,"do":"rest","from":[11,5],"to":[11,5],"result":"ok","asked":{"do":"rest","who":"Cruz"}},{"n":3,"do":"plant","from":[5,4],"to":[5,4],"result":"could not plant at (5, 4): it needs bare ground above 0 C with water within 2 tiles","asked":{"do":"plant"}}],"tiles":[[53,"b1-"],[57,"b1-"],[65,"b1-"]],"crew":[[5,5,100,8,2,1],[9,4,100,10,2,1],[11,5,70,7,2,1],[5,4,100,5,2,1]],"materials":12}],"evening":null,"night":{"crew":[[5,5,100,8,2,1],[9,4,100,10,2,1],[11,5,70,7,2,1],[5,4,100,5,2,1]],"tiles":[[32,"b2-"],[38,"b3-"],[49,"b2-"],[51,"b3-"],[63,"b3-"],[74,"b2-"],[75,"b2-"],[76,"b2-"]],"heat":68.385,"oxygen":24.29,"materials":12},"end_crew":[[5,5,100,8,2,1],[9,4,100,10,2,1],[11,5,70,7,2,1],[5,4,100,5,2,1]],"deaths":[],"respawns":[],"news":["Asha removed the heater at (5, 5)","Bo removed the heater at (9, 4)","Cruz planted 1 tile at (11, 5)","Dia removed the heater at (5, 4)","Asha planted 2 tiles at (5, 5)","Bo planted 1 tile at (9, 4)","Dia could not plant at (5, 4): it needs bare ground above 0 C with water within 2 tiles"],"gauges":{"temperature":28.4,"oxygen":24.3,"water":44.4,"plants":40.0},"over":null,"empty":false},{"d":17,"forecast":"The vent at (0, 5) is rumbling and will erupt tonight.","talk":{"Dia":{"think_ms":5264,"why":"Temp is 28.4, above 25, so I'm removing the heater at (4,5) and planting on it to keep plants at 40% or higher.","say":"Dia: Temp is still 28.4. I removed the heater at (4,5) and planted there. If it's still hot tomorrow, remove (4,3), (6,5) or (7,4). Stay away from the vent at (0,5) tonight."},"Bo":{"think_ms":6465,"why":"Temp is 28.4, above the 25 cap, so I'm removing the heater at (7,4) and planting on the freed tile to push plants past 40%.","say":"Bo: removed the heater at (7,4) and planted there. If temp is still above 25, remove one more, e.g. (6,5) or (4,5). Stay away from the vent at (0,5)."},"Asha":{"think_ms":7347,"why":"Temp 28.4 is above 25, so I'm removing the heater at (6,5) and planting on that tile to keep plants at 40% or more.","say":"Asha: Removed the heater at (6,5) and planted there. Only remove ONE more heater, e.g. (7,4), unless temp is still over 25. Stay away from the vent at (0,5)."},"Cruz":{"think_ms":7073,"why":"Temp is still above 25, but I'm too far from the heaters to remove them. I'll plant on nearby bare ground to push plants past 40%, then rest.","say":"Cruz: Temp is 28.4, still too hot. Remove the heaters at (7,4), (6,5), (4,5) and (4,3), one or two per day, and stop once temp is under 25. Stay away from the vent at (0,5) tonight. I planted at (11,4)."}},"beats":[{"acts":[{"n":1,"do":"move","from":[9,4],"to":[7,4],"result":"ok","asked":{"do":"move","x":7,"y":4}},{"n":2,"do":"move","from":[11,5],"to":[11,4],"result":"ok","asked":{"do":"move","who":"Cruz","x":11,"y":4}},{"n":3,"do":"move","from":[5,4],"to":[4,5],"result":"ok","asked":{"do":"move","who":"Dia","x":4,"y":5}},{"n":0,"do":"move","from":[5,5],"to":[6,5],"result":"ok","asked":{"do":"move","who":"Asha","x":6,"y":5}}],"tiles":[],"crew":[[6,5,100,8,2,1],[7,4,100,10,2,1],[11,4,70,7,2,1],[4,5,100,5,2,1]],"materials":12},{"acts":[{"n":1,"do":"remove","from":[7,4],"to":[7,4],"result":"removed the heater at (7, 4)","asked":{"do":"remove"}},{"n":2,"do":"plant","from":[11,4],"to":[11,4],"result":"planted 1 tile at (11, 4)","asked":{"do":"plant","who":"Cruz"}},{"n":3,"do":"remove","from":[4,5],"to":[4,5],"result":"removed the heater at (4, 5)","asked":{"do":"remove","who":"Dia"}},{"n":0,"do":"remove","from":[6,5],"to":[6,5],"result":"removed the heater at (6, 5)","asked":{"do":"remove"}}],"tiles":[[55,"b0-"],[59,"b1-"],[64,"b0-"],[66,"b0-"]],"crew":[[6,5,100,8,2,1],[7,4,100,10,2,1],[11,4,70,7,2,1],[4,5,100,5,2,1]],"materials":24},{"acts":[{"n":1,"do":"plant","from":[7,4],"to":[7,4],"result":"planted 1 tile at (7, 4)","asked":{"do":"plant"}},{"n":2,"do":"rest","from":[11,4],"to":[11,4],"result":"ok","asked":{"do":"rest","who":"Cruz"}},{"n":3,"do":"plant","from":[4,5],"to":[4,5],"result":"planted 1 tile at (4, 5)","asked":{"do":"plant","who":"Dia"}},{"n":0,"do":"plant","from":[6,5],"to":[6,5],"result":"planted 2 tiles at (6, 5)","asked":{"do":"plant"}}],"tiles":[[55,"b1-"],[64,"b1-"],[66,"b1-"],[67,"b1-"]],"crew":[[6,5,100,8,2,1],[7,4,100,10,2,1],[11,4,80,7,2,1],[4,5,100,5,2,1]],"materials":24}],"evening":{"events":[{"kind":"eruption","at":[0,5],"text":"The vent at (0, 5) erupted"}],"tiles":[],"crew":[[6,5,100,8,2,1],[7,4,100,10,2,1],[11,4,80,7,2,1],[4,5,100,5,2,1]]},"night":{"crew":[[6,5,100,8,2,1],[7,4,100,10,2,1],[11,4,80,7,2,1],[4,5,100,5,2,1]],"tiles":[[15,"b2-"],[25,"b3-"],[26,"b3-"],[27,"b3-"],[36,"b1-"],[42,"b2-"],[58,"b2-"],[70,"b2-"],[77,"b2-"],[78,"b2-"]],"heat":65.114,"oxygen":27.032,"materials":24},"end_crew":[[6,5,100,8,2,1],[7,4,100,10,2,1],[11,4,80,7,2,1],[4,5,100,5,2,1]],"deaths":[],"respawns":[],"news":["Bo removed the heater at (7, 4)","Cruz planted 1 tile at (11, 4)","Dia removed the heater at (4, 5)","Asha removed the heater at (6, 5)","Bo planted 1 tile at (7, 4)","Dia planted 1 tile at (4, 5)","Asha planted 2 tiles at (6, 5)","The vent at (0, 5) erupted"],"gauges":{"temperature":25.1,"oxygen":27.0,"water":44.4,"plants":50.0},"over":null,"empty":false},{"d":18,"forecast":"Nothing expected.","talk":{"Cruz":{"think_ms":5657,"why":"Temp is 25.1, just over the limit, and all other goals are met. Removing the heater at (9,2) should cool it a little.","say":"Cruz: Temp is 25.1. I'm removing the heater at (9,2). Nobody else should remove (4,3) unless temp is still over 25 tomorrow. Stay away from the vents at (0,5) and (7,6)."},"Dia":{"think_ms":5984,"why":"Temp is 25.1, just over the limit, so I'm removing one more heater at (4,3) and planting there.","say":"Dia: I'm removing the heater at (4,3) only. Nobody else remove heaters, or we'll overshoot. The vent at (0,5) is dangerous, so stay away from it. Vent (7,6) is also near the base."},"Bo":{"think_ms":5489,"why":"Temp is 25.1, just over the limit, and the other goals are met. Removing one more heater should bring it safely under 25.","say":"Bo: Temp is 25.1. I'm removing the heater at (4,3). Nobody else should remove heaters today. Stay away from the vents at (0,5) and (7,6)."},"Asha":{"think_ms":6404,"why":"Temp is 25.1, just over the limit, so I'm removing the heater at (4,3). I'm also leaving (6,5), which is next to the vent at (7,6).","say":"Asha: I'm removing the heater at (4,3). Nobody else should remove one. Stay at least 2 tiles from the vents at (7,6) and (0,5), so (6,5), (6,6), (7,5) and (8,5) are unsafe."}},"beats":[{"acts":[{"n":2,"do":"move","from":[11,4],"to":[9,2],"result":"ok","asked":{"do":"move","who":"Cruz","x":9,"y":2}},{"n":3,"do":"move","from":[4,5],"to":[4,3],"result":"ok","asked":{"do":"move","who":"Dia","x":4,"y":3}},{"n":0,"do":"move","from":[6,5],"to":[4,3],"result":"ok","asked":{"do":"move","x":4,"y":3}},{"n":1,"do":"move","from":[7,4],"to":[4,3],"result":"ok","asked":{"do":"move","who":"Bo","x":4,"y":3}}],"tiles":[],"crew":[[4,3,100,8,2,1],[4,3,100,10,2,1],[9,2,80,7,2,1],[4,3,100,5,2,1]],"materials":24},{"acts":[{"n":2,"do":"remove","from":[9,2],"to":[9,2],"result":"removed the heater at (9, 2)","asked":{"do":"remove","who":"Cruz"}},{"n":3,"do":"remove","from":[4,3],"to":[4,3],"result":"removed the heater at (4, 3)","asked":{"do":"remove","who":"Dia"}},{"n":0,"do":"remove","from":[4,3],"to":[4,3],"result":"found no machine to remove at (4, 3)","asked":{"do":"remove"}},{"n":1,"do":"remove","from":[4,3],"to":[4,3],"result":"found no machine to remove at (4, 3)","asked":{"do":"remove","who":"Bo"}}],"tiles":[[33,"o0-"],[40,"b0-"]],"crew":[[4,3,100,8,2,1],[4,3,100,10,2,1],[9,2,80,7,2,1],[4,3,100,5,2,1]],"materials":32},{"acts":[{"n":2,"do":"rest","from":[9,2],"to":[9,2],"result":"ok","asked":{"do":"rest","who":"Cruz"}},{"n":3,"do":"plant","from":[4,3],"to":[4,3],"result":"planted 1 tile at (4, 3)","asked":{"do":"plant","who":"Dia"}},{"n":0,"do":"wait","from":[4,3],"to":[4,3],"result":"ok","asked":{"do":"wait"}},{"n":1,"do":"wait","from":[4,3],"to":[4,3],"result":"ok","asked":{"do":"wait"}}],"tiles":[[40,"b1-"]],"crew":[[4,3,100,8,2,1],[4,3,100,10,2,1],[9,2,90,7,2,1],[4,3,100,5,2,1]],"materials":32}],"evening":null,"night":{"crew":[[4,3,100,8,2,1],[4,3,100,10,2,1],[9,2,90,7,2,1],[4,3,100,5,2,1]],"tiles":[[14,"b2-"],[24,"b2-"],[37,"b3-"],[47,"b1-"],[53,"b2-"],[57,"b2-"],[65,"b2-"],[71,"b2-"],[83,"b1-"]],"heat":59.905,"oxygen":29.852,"materials":32},"end_crew":[[4,3,100,8,2,1],[4,3,100,10,2,1],[9,2,90,7,2,1],[4,3,100,5,2,1]],"deaths":[],"respawns":[],"news":["Cruz removed the heater at (9, 2)","Dia removed the heater at (4, 3)","Asha found no machine to remove at (4, 3)","Bo found no machine to remove at (4, 3)","Dia planted 1 tile at (4, 3)"],"gauges":{"temperature":19.9,"oxygen":29.9,"water":44.4,"plants":55.0},"over":"won","empty":false}],"over":{"result":"won","day":18,"total_real_ms":227922},"landing":null}</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("data").textContent);
+const NAMES = D.names, ROLES = D.roles, BASE = D.base;
+const COLORS = ["#2A9D8F", "#F4A259", "#7B61FF", "#E5487D"];
+const COLS = 12, ROWS = 9, GUT = 0.95;
+const BANDS = { north: [0, 2], middle: [3, 5], south: [6, 8] };
+const params = new URLSearchParams(location.search);
+const STILL = params.has("still");
+const REDUCE = matchMedia("(prefers-reduced-motion: reduce)").matches;
+if (params.has("gif")) document.body.classList.add("gif");
+
+// ---------- the timeline: one beat per moment the page shows ----------
+const clone = s => ({ tiles: s.tiles.slice(), crew: s.crew.map(c => c.slice()), heat: s.heat, oxygen: s.oxygen,
+                      materials: s.materials, graves: s.graves.slice() });
+const beats = [], feed = [], dayStart = {};
+let cur = { tiles: D.start.tiles.slice(), crew: D.start.crew.map(c => c.slice()), heat: D.start.heat,
+            oxygen: D.start.oxygen, materials: D.start.materials, graves: [] };
+const add = b => { b.index = beats.length; beats.push(b); return b; };
+const note = (b, kind, text, n, extra) => feed.push({ beat: b.index, kind, text, n, extra });
+const FAIL = /^(could not|found nothing|found no |tried to|found the base)/;
+const temp = heat => -40 + heat;
+
+function bury(before, after, day, used) {
+  const died = [];
+  after.crew.forEach((c, n) => {
+    if (before.crew[n][5] && !c[5]) {
+      const i = day.deaths.findIndex((d, j) => d.n === n && !used.has(j));
+      const d = i >= 0 ? day.deaths[i] : { n, cause: "died", at: [c[0], c[1]], lives_left: c[4], respawns_on: null };
+      if (i >= 0) used.add(i);
+      after.graves.push({ n, x: d.at[0], y: d.at[1], final: !d.lives_left, day: day.d });
+      died.push(d);
+    }
+  });
+  return died;
+}
+function deathText(d) {
+  return `${NAMES[d.n]} died at (${d.at[0]}, ${d.at[1]}): ${d.cause}. ` +
+         (d.respawns_on ? `Back on day ${d.respawns_on}.` : "Gone for good.");
+}
+
+let respawnNext = [];
+for (const day of D.days) {
+  const used = new Set();
+  const m = add({ day: day.d, kind: "morning", dur: 2.4, before: clone(cur), after: clone(cur), talk: day.talk,
+                  forecast: day.forecast, respawned: respawnNext });
+  dayStart[day.d] = m.index;
+  note(m, "day", `Day ${day.d}`, null, day.forecast);
+  for (const n of respawnNext) note(m, "good", `${NAMES[n]} respawned at the base, on the last life.`, n);
+  if (day.empty) note(m, "muted", "Nobody is alive today, so the day passes.");
+  NAMES.forEach((name, n) => {
+    const t = day.talk[name];
+    if (!t) return;
+    if (t.rest) note(m, "alarm", `${name} gave no answer (${t.rest}).`, n);
+    else {
+      if (t.why) note(m, "why", t.why, n, t.think_ms);
+      if (t.say) note(m, "say", t.say, n);
+    }
+  });
+  let mined = 0;
+  day.beats.forEach((bt, k) => {
+    if (!bt.acts.length) return;
+    const before = clone(cur);
+    for (const [i, c] of bt.tiles) cur.tiles[i] = c;
+    cur.crew = bt.crew.map(c => c.slice());
+    cur.materials = bt.materials;
+    const died = bury(before, cur, day, used);
+    const b = add({ day: day.d, kind: "act", k, dur: 1.25, before, after: clone(cur), acts: bt.acts, died });
+    for (const a of bt.acts) {
+      const got = /^mined (\d+)/.exec(a.result);
+      if (got) { mined += +got[1]; continue; }
+      if (a.result === "ok") continue;
+      note(b, FAIL.test(a.result) ? "fail" : "act", `${NAMES[a.n]} ${a.result}.`, a.n);
+    }
+    for (const d of died) note(b, "alarm", deathText(d), d.n);
+  });
+  if (day.evening) {
+    const before = clone(cur);
+    for (const [i, c] of day.evening.tiles) cur.tiles[i] = c;
+    cur.crew = day.evening.crew.map(c => c.slice());
+    const died = bury(before, cur, day, used);
+    const b = add({ day: day.d, kind: "evening", dur: 2.8, before, after: clone(cur), events: day.evening.events, died });
+    for (const e of day.evening.events) note(b, "alarm", e.kind === "meteors" ? `Meteors: ${e.text}.` : `${e.text}.`);
+    for (const d of died) note(b, "alarm", deathText(d), d.n);
+  }
+  {
+    const before = clone(cur);
+    for (const [i, c] of day.night.tiles) cur.tiles[i] = c;
+    cur.crew = day.night.crew.map(c => c.slice());
+    cur.heat = day.night.heat; cur.oxygen = day.night.oxygen; cur.materials = day.night.materials;
+    const died = bury(before, cur, day, used);
+    const b = add({ day: day.d, kind: "night", dur: 1.9, before, after: clone(cur), died });
+    for (const d of died) note(b, "alarm", deathText(d), d.n);
+    const g = day.gauges;
+    note(b, "muted", `Night falls. ${g.temperature} °C, oxygen ${g.oxygen}%, water ${g.water}%, plants on ${g.plants}% of the land.` +
+                     (mined ? ` The crew mined ${mined} materials today.` : ""));
+  }
+  cur.crew = day.end_crew.map(c => c.slice());
+  respawnNext = day.respawns;
+  if (day.over) {
+    const b = add({ day: day.d, kind: "end", dur: 5, before: clone(cur), after: clone(cur), over: day.over });
+    note(b, day.over === "won" ? "good" : "alarm", day.over === "won"
+      ? `The planet is like Earth. The crew won on day ${day.d}.`
+      : `The game is over on day ${day.d}: ${day.over.replace(/^lost: /, "")}.`);
+  }
+}
+if (!beats.length) add({ day: 1, kind: "morning", dur: 1, before: clone(cur), after: clone(cur), talk: {}, forecast: "", respawned: [] });
+const starts = [];
+let total = 0;
+for (const b of beats) { starts.push(total); total += b.dur; }
+const lastDay = D.days.length ? D.days[D.days.length - 1].d : 1;
+
+function beatAt(t) {
+  let lo = 0, hi = beats.length - 1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (starts[mid] <= t) lo = mid; else hi = mid - 1; }
+  return lo;
+}
+
+// ---------- drawing helpers ----------
+const canvas = document.getElementById("map"), ctx = canvas.getContext("2d");
+let S = 40, DPR = 1;
+const rnd = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const ease = p => p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+const lerp = (a, b, p) => a + (b - a) * p;
+function rr(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function ellipse(x, y, rx, ry) { ctx.beginPath(); ctx.ellipse(x, y, Math.max(rx, 0.1), Math.max(ry, 0.1), 0, 0, Math.PI * 2); }
+const tx = x => (GUT + x) * S, ty = y => y * S;
+
+function resize() {
+  const w = canvas.parentElement.clientWidth - 20;
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  S = w / (COLS + GUT);
+  canvas.style.height = `${S * ROWS}px`;
+  canvas.width = Math.round(w * DPR);
+  canvas.height = Math.round(S * ROWS * DPR);
+}
+
+function drawTile(i, code, now) {
+  const x = i % COLS, y = Math.floor(i / COLS), x0 = tx(x), y0 = ty(y);
+  const land = code[0], plant = +code[1], mach = code[2];
+  if (land === "i") {
+    ctx.fillStyle = "#E4EEF4"; ctx.fillRect(x0, y0, S, S);
+    ctx.strokeStyle = "#B7CCD8"; ctx.lineWidth = Math.max(1, S * 0.025);
+    ctx.beginPath();
+    ctx.moveTo(x0 + rnd(i, 1) * S, y0 + 0.1 * S); ctx.lineTo(x0 + rnd(i, 2) * S, y0 + 0.5 * S); ctx.lineTo(x0 + rnd(i, 3) * S, y0 + 0.9 * S);
+    ctx.stroke();
+    ctx.fillStyle = "#FFFFFF"; ellipse(x0 + rnd(i, 4) * S * 0.8 + 0.1 * S, y0 + rnd(i, 5) * S * 0.8 + 0.1 * S, S * 0.05, S * 0.03); ctx.fill();
+  } else if (land === "w") {
+    ctx.fillStyle = "#2F6FA3"; ctx.fillRect(x0, y0, S, S);
+    ctx.strokeStyle = "rgba(140,195,235,.75)"; ctx.lineWidth = Math.max(1, S * 0.03);
+    for (let k = 0; k < 2; k++) {
+      const yy = y0 + S * (0.35 + 0.35 * k), shift = ((now * 0.25 + rnd(i, k)) % 1) * S * 0.3;
+      ctx.beginPath();
+      for (let s = 0; s <= 1.001; s += 0.25) {
+        const xx = x0 + S * 0.12 + s * S * 0.6 + shift * 0.5;
+        ctx.lineTo(xx, yy + Math.sin(s * Math.PI * 2 + now * 2) * S * 0.035);
+      }
+      ctx.stroke();
+    }
+  } else {
+    ctx.fillStyle = land === "v" ? "#4A3934" : "#A2735B"; ctx.fillRect(x0, y0, S, S);
+    if (land !== "v") {
+      for (let k = 0; k < 4; k++) {
+        ctx.fillStyle = k % 2 ? "#8A5D49" : "#B88A6F";
+        ellipse(x0 + (0.15 + rnd(i, k + 10) * 0.7) * S, y0 + (0.15 + rnd(i, k + 20) * 0.7) * S, S * 0.06, S * 0.04); ctx.fill();
+      }
+    }
+    if (land === "o") {
+      for (let k = 0; k < 3; k++) {
+        const nx = x0 + (0.2 + rnd(i, k + 30) * 0.6) * S, ny = y0 + (0.2 + rnd(i, k + 40) * 0.6) * S;
+        ctx.fillStyle = "#6B4A2F"; ellipse(nx, ny + S * 0.015, S * 0.085, S * 0.065); ctx.fill();
+        ctx.fillStyle = "#EDBE4E"; ellipse(nx, ny, S * 0.075, S * 0.055); ctx.fill();
+      }
+    }
+    if (land === "v") {
+      const pulse = 0.55 + 0.45 * Math.sin(now * 3 + i);
+      const g = ctx.createRadialGradient(x0 + S / 2, y0 + S / 2, 0, x0 + S / 2, y0 + S / 2, S * 0.5);
+      g.addColorStop(0, `rgba(255,120,50,${0.75 * pulse})`); g.addColorStop(1, "rgba(255,120,50,0)");
+      ctx.fillStyle = g; ctx.fillRect(x0, y0, S, S);
+      ctx.fillStyle = "#1E1412"; ellipse(x0 + S / 2, y0 + S / 2, S * 0.2, S * 0.13); ctx.fill();
+      ctx.fillStyle = `rgba(255,160,70,${0.9 * pulse})`; ellipse(x0 + S / 2, y0 + S / 2, S * 0.1, S * 0.06); ctx.fill();
+    }
+  }
+  if (plant) drawPlants(i, plant, x0, y0, now);
+  if (mach !== "-") drawMachine(mach, x0, y0, now, i);
+}
+
+function drawPlants(i, level, x0, y0, now) {
+  const spots = [[0.28, 0.32], [0.7, 0.3], [0.5, 0.68], [0.22, 0.75], [0.8, 0.72]];
+  const count = level === 1 ? 4 : level === 2 ? 4 : 5;
+  for (let k = 0; k < count; k++) {
+    const px = x0 + (spots[k][0] + (rnd(i, k + 50) - 0.5) * 0.12) * S, py = y0 + (spots[k][1] + (rnd(i, k + 60) - 0.5) * 0.1) * S;
+    if (level === 1) {
+      ctx.strokeStyle = "#7FB24E"; ctx.lineWidth = Math.max(1, S * 0.025);
+      ctx.beginPath(); ctx.moveTo(px, py + S * 0.06); ctx.lineTo(px, py - S * 0.02); ctx.stroke();
+      ctx.fillStyle = "#A8DA6E";
+      ellipse(px - S * 0.04, py - S * 0.03, S * 0.045, S * 0.022); ctx.fill();
+      ellipse(px + S * 0.04, py - S * 0.04, S * 0.045, S * 0.022); ctx.fill();
+    } else if (level === 2) {
+      ctx.fillStyle = "#3F8A35"; ellipse(px, py + S * 0.02, S * 0.12, S * 0.09); ctx.fill();
+      ctx.fillStyle = "#62B04C"; ellipse(px - S * 0.02, py, S * 0.1, S * 0.075); ctx.fill();
+      ctx.fillStyle = "#8ED06A"; ellipse(px - S * 0.04, py - S * 0.025, S * 0.04, S * 0.03); ctx.fill();
+    } else {
+      const sway = Math.sin(now * 1.3 + i + k) * S * 0.01;
+      ctx.fillStyle = "#6B4A2F"; ctx.fillRect(px - S * 0.018, py + S * 0.04, S * 0.036, S * 0.08);
+      ctx.fillStyle = "#245F2E";
+      ctx.beginPath(); ctx.moveTo(px + sway, py - S * 0.2); ctx.lineTo(px + S * 0.12, py + S * 0.06); ctx.lineTo(px - S * 0.12, py + S * 0.06); ctx.fill();
+      ctx.fillStyle = "#2F7D3A";
+      ctx.beginPath(); ctx.moveTo(px + sway, py - S * 0.27); ctx.lineTo(px + S * 0.09, py - S * 0.04); ctx.lineTo(px - S * 0.09, py - S * 0.04); ctx.fill();
+    }
+  }
+}
+
+function drawMachine(m, x0, y0, now, i) {
+  const cx = x0 + S / 2, cy = y0 + S / 2;
+  ctx.fillStyle = "rgba(0,0,0,.25)"; ellipse(cx, cy + S * 0.26, S * 0.3, S * 0.08); ctx.fill();
+  if (m === "H") {
+    for (let k = 0; k < 3; k++) {
+      const off = ((now * 0.6 + k / 3) % 1);
+      ctx.strokeStyle = `rgba(255,150,80,${0.6 * (1 - off)})`; ctx.lineWidth = Math.max(1, S * 0.025);
+      ctx.beginPath();
+      const bx = cx + (k - 1) * S * 0.12;
+      for (let s = 0; s <= 1.001; s += 0.2) ctx.lineTo(bx + Math.sin(s * 6 + now * 4) * S * 0.025, cy - S * 0.12 - s * S * 0.16 - off * S * 0.12);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#C9D1D7"; rr(cx - S * 0.25, cy - S * 0.12, S * 0.5, S * 0.38, S * 0.06); ctx.fill();
+    ctx.fillStyle = "#8D99A2"; ctx.fillRect(cx - S * 0.25, cy + S * 0.18, S * 0.5, S * 0.05);
+    const glow = 0.7 + 0.3 * Math.sin(now * 5 + i);
+    ctx.fillStyle = `rgba(255,110,40,${glow})`;
+    for (let k = 0; k < 3; k++) ctx.fillRect(cx - S * 0.18, cy - S * 0.06 + k * S * 0.08, S * 0.36, S * 0.035);
+  } else if (m === "A") {
+    ctx.fillStyle = "#E6F2F2"; rr(cx - S * 0.17, cy - S * 0.26, S * 0.34, S * 0.52, S * 0.15); ctx.fill();
+    ctx.fillStyle = "#36B7CF"; ctx.fillRect(cx - S * 0.17, cy - S * 0.02, S * 0.34, S * 0.08);
+    ctx.fillStyle = "#9AA9B2"; ctx.fillRect(cx - S * 0.03, cy - S * 0.33, S * 0.06, S * 0.08);
+    for (let k = 0; k < 4; k++) {
+      const off = (now * 0.5 + k / 4 + rnd(i, k)) % 1;
+      ctx.fillStyle = `rgba(110,215,235,${0.8 * (1 - off)})`;
+      ellipse(cx + Math.sin(k * 2 + now) * S * 0.12, cy - S * 0.34 - off * S * 0.22, S * 0.035, S * 0.035); ctx.fill();
+    }
+  } else if (m === "S") {
+    ctx.fillStyle = "#D5DEE3";
+    ctx.beginPath(); ctx.arc(cx, cy + S * 0.22, S * 0.33, Math.PI, 0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "#8A9AA4"; ctx.lineWidth = Math.max(1, S * 0.03); ctx.stroke();
+    ctx.fillStyle = "#3B4A54"; rr(cx - S * 0.07, cy + S * 0.02, S * 0.14, S * 0.2, S * 0.05); ctx.fill();
+  }
+}
+
+function drawBase(now) {
+  const x0 = tx(BASE[0]), y0 = ty(BASE[1]), cx = x0 + S / 2, cy = y0 + S / 2;
+  ctx.fillStyle = "#6F7B83"; ellipse(cx, cy + S * 0.1, S * 0.46, S * 0.34); ctx.fill();
+  ctx.fillStyle = "#59656D"; ellipse(cx, cy + S * 0.1, S * 0.38, S * 0.27); ctx.fill();
+  ctx.fillStyle = "#F4F7F8";
+  ctx.beginPath(); ctx.arc(cx, cy + S * 0.16, S * 0.3, Math.PI, 0); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#2B6E8F"; ctx.fillRect(cx - S * 0.26, cy + S * 0.01, S * 0.52, S * 0.05);
+  ctx.strokeStyle = "#9AA9B2"; ctx.lineWidth = Math.max(1, S * 0.025);
+  ctx.beginPath(); ctx.moveTo(cx + S * 0.14, cy - S * 0.1); ctx.lineTo(cx + S * 0.22, cy - S * 0.34); ctx.stroke();
+  ctx.fillStyle = Math.sin(now * 4) > 0 ? "#FF5A4E" : "#7A2A26"; ellipse(cx + S * 0.22, cy - S * 0.35, S * 0.03, S * 0.03); ctx.fill();
+}
+
+function drawGrave(g, alpha) {
+  const cx = tx(g.x) + S / 2, cy = ty(g.y) + S * 0.45, w = S * 0.2;
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = "rgba(0,0,0,.35)"; ellipse(cx, cy + S * 0.24, S * 0.27, S * 0.07); ctx.fill();
+  ctx.fillStyle = "#6B4A2F"; ellipse(cx, cy + S * 0.22, S * 0.24, S * 0.06); ctx.fill();
+  ctx.fillStyle = g.final ? "#8C969B" : "#DDE3E6";
+  ctx.beginPath();
+  ctx.moveTo(cx - w, cy + S * 0.22); ctx.lineTo(cx - w, cy - S * 0.06);
+  ctx.arc(cx, cy - S * 0.06, w, Math.PI, 0); ctx.lineTo(cx + w, cy + S * 0.22); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "#3E474D"; ctx.lineWidth = Math.max(1.5, S * 0.03); ctx.stroke();
+  ctx.strokeStyle = COLORS[g.n]; ctx.lineWidth = Math.max(2, S * 0.045); ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(cx, cy - S * 0.14); ctx.lineTo(cx, cy + S * 0.1);
+  ctx.moveTo(cx - S * 0.08, cy - S * 0.05); ctx.lineTo(cx + S * 0.08, cy - S * 0.05); ctx.stroke(); ctx.lineCap = "butt";
+  drawTag(g.n, cx, cy + S * 0.02, 0.95, 1);
+  ctx.globalAlpha = 1;
+}
+
+const FONT = getComputedStyle(document.body).fontFamily;
+function drawAgent(n, cx, cy, sc, o) {
+  const c = COLORS[n], u = S * sc;
+  const walk = o.walking ? Math.sin(o.now * 16) : 0;
+  const bob = o.walking ? Math.abs(walk) * u * 0.03 : 0;
+  const shake = o.fail && !REDUCE ? Math.sin(o.now * 50) * u * 0.02 : 0;
+  const x = cx + shake, y = cy - bob;
+  ctx.fillStyle = "rgba(0,0,0,.3)"; ellipse(cx, cy + u * 0.24, u * 0.15, u * 0.045); ctx.fill();
+  ctx.fillStyle = "#3A4750";
+  ctx.fillRect(x - u * 0.085 + walk * u * 0.03, y + u * 0.1, u * 0.07, u * 0.14);
+  ctx.fillRect(x + u * 0.015 - walk * u * 0.03, y + u * 0.1, u * 0.07, u * 0.14);
+  ctx.fillStyle = "#AEB8BF"; rr(x - u * 0.17, y - u * 0.08, u * 0.1, u * 0.2, u * 0.03); ctx.fill();
+  ctx.fillStyle = c; rr(x - u * 0.12, y - u * 0.09, u * 0.24, u * 0.23, u * 0.07); ctx.fill();
+  ctx.fillStyle = "#FFFFFF"; ellipse(x, y - u * 0.17, u * 0.13, u * 0.13); ctx.fill();
+  ctx.fillStyle = "#1F3B57"; rr(x - u * 0.06, y - u * 0.22, u * 0.15, u * 0.09, u * 0.04); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,.7)"; ellipse(x + u * 0.04, y - u * 0.2, u * 0.025, u * 0.015); ctx.fill();
+  if (o.tool) drawTool(o.tool, x, y, u, o.now, o.p);
+}
+
+function drawTag(n, cx, cy, sc, crowd) {
+  const u = S * sc, label = crowd >= 3 ? NAMES[n][0] : NAMES[n];
+  const fs = Math.max(9, u * (crowd > 1 ? 0.16 : 0.18));
+  ctx.font = `650 ${fs}px ${FONT}`;
+  const w = Math.max(fs * 1.35, ctx.measureText(label).width + fs * 0.7);
+  ctx.fillStyle = COLORS[n]; rr(cx - w / 2, cy + u * 0.26, w, fs * 1.35, fs * 0.6); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(label, cx, cy + u * 0.26 + fs * 0.7);
+}
+
+function drawTool(tool, x, y, u, now, p) {
+  const hx = x + u * 0.14, hy = y;
+  if (tool === "mine" || tool === "build" || tool === "remove") {
+    const ang = -1.1 + (Math.sin(now * 14) * 0.5 + 0.5) * 1.5;
+    ctx.save(); ctx.translate(hx, hy); ctx.rotate(ang);
+    ctx.fillStyle = "#7A5233"; ctx.fillRect(0, -u * 0.015, u * 0.24, u * 0.03);
+    ctx.fillStyle = tool === "mine" ? "#B9C2C8" : tool === "build" ? "#59646B" : "#D19A2E";
+    if (tool === "mine") { ctx.beginPath(); ctx.moveTo(u * 0.22, -u * 0.1); ctx.quadraticCurveTo(u * 0.3, 0, u * 0.22, u * 0.1); ctx.lineTo(u * 0.25, 0); ctx.fill(); }
+    else ctx.fillRect(u * 0.2, -u * 0.06, u * 0.07, u * 0.12);
+    ctx.restore();
+    for (let k = 0; k < 5; k++) {
+      const q = (p * 3 + k / 5) % 1;
+      ctx.fillStyle = tool === "mine" ? `rgba(200,150,110,${1 - q})` : `rgba(255,220,90,${1 - q})`;
+      ctx.fillRect(hx + u * 0.25 + Math.cos(k * 1.7) * q * u * 0.25, hy + u * 0.15 - Math.sin(k * 1.3 + 1) * q * u * 0.25, u * 0.035, u * 0.035);
+    }
+  } else if (tool === "plant") {
+    for (let k = 0; k < 4; k++) {
+      const q = (p * 2 + k / 4) % 1;
+      ctx.fillStyle = `rgba(150,220,110,${1 - q})`;
+      ellipse(x + (k - 1.5) * u * 0.1, y + u * 0.2 - q * u * 0.3, u * 0.03, u * 0.02); ctx.fill();
+    }
+  } else if (tool === "refill") {
+    for (let k = 0; k < 5; k++) {
+      const q = (p * 2.5 + k / 5) % 1;
+      ctx.strokeStyle = `rgba(110,215,235,${1 - q})`; ctx.lineWidth = Math.max(1, u * 0.02);
+      ellipse(x - u * 0.12 + Math.sin(k + now * 3) * u * 0.05, y - u * 0.1 - q * u * 0.35, u * 0.035, u * 0.035); ctx.stroke();
+    }
+  } else if (tool === "rest") {
+    ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.font = `700 ${Math.max(9, u * 0.16)}px ${FONT}`; ctx.textAlign = "left";
+    for (let k = 0; k < 2; k++) {
+      const q = (p * 1.6 + k / 2) % 1;
+      ctx.globalAlpha = 1 - q; ctx.fillText("z", x + u * 0.12 + q * u * 0.15, y - u * 0.3 - q * u * 0.25); ctx.globalAlpha = 1;
+    }
+  } else if (tool === "fail") {
+    ctx.fillStyle = "#D93A2B"; ellipse(x + u * 0.16, y - u * 0.34, u * 0.08, u * 0.08); ctx.fill();
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1.5, u * 0.025);
+    ctx.beginPath(); ctx.moveTo(x + u * 0.13, y - u * 0.37); ctx.lineTo(x + u * 0.19, y - u * 0.31);
+    ctx.moveTo(x + u * 0.19, y - u * 0.37); ctx.lineTo(x + u * 0.13, y - u * 0.31); ctx.stroke();
+  }
+}
+
+function drawHeart(x, y, r, alpha) {
+  ctx.globalAlpha = alpha; ctx.fillStyle = "#FF5D73";
+  ctx.beginPath(); ctx.moveTo(x, y + r * 0.9);
+  ctx.bezierCurveTo(x - r * 1.4, y, x - r * 0.7, y - r * 1.1, x, y - r * 0.35);
+  ctx.bezierCurveTo(x + r * 0.7, y - r * 1.1, x + r * 1.4, y, x, y + r * 0.9); ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+function floatText(text, x, y, color, p) {
+  if (p < 0.3) return;
+  const q = clamp((p - 0.3) / 0.7);
+  ctx.globalAlpha = 1 - q * q * q;
+  ctx.font = `800 ${Math.max(11, S * 0.26)}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.lineJoin = "round"; ctx.lineWidth = Math.max(2.5, S * 0.06); ctx.strokeStyle = "rgba(20,28,34,.8)";
+  ctx.strokeText(text, x, y - S * 0.5 - q * S * 0.3);
+  ctx.fillStyle = color; ctx.fillText(text, x, y - S * 0.5 - q * S * 0.3);
+  ctx.globalAlpha = 1;
+}
+
+function spots(crew) {
+  const groups = {}, out = {};
+  crew.forEach((c, n) => { if (c[5]) (groups[`${c[0]},${c[1]}`] ||= []).push(n); });
+  const OFF = { 1: [[0, 0]], 2: [[-0.22, 0], [0.22, 0]], 3: [[-0.24, -0.16], [0.24, -0.16], [0, 0.18]],
+                4: [[-0.23, -0.18], [0.23, -0.18], [-0.23, 0.2], [0.23, 0.2]] };
+  for (const list of Object.values(groups)) {
+    list.forEach((n, k) => {
+      const c = crew[n], o = OFF[list.length][k];
+      out[n] = { x: tx(c[0]) + S * (0.5 + o[0]), y: ty(c[1]) + S * (0.42 + o[1] * 0.9), crowd: list.length };
+    });
+  }
+  return out;
+}
+
+// ---------- one frame ----------
+function render(t) {
+  const now = t;
+  const bi = beatAt(t), b = beats[bi], p = clamp((t - starts[bi]) / b.dur);
+  const sw = b.kind === "act" ? 0.55 : b.kind === "evening" ? 0.55 : b.kind === "night" ? 0.5 : 0;
+  const s = p >= sw ? b.after : b.before;
+  const heat = b.kind === "night" ? lerp(b.before.heat, b.after.heat, ease(clamp((p - 0.2) / 0.6))) : s.heat;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = "#24323C"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  s.tiles.forEach((code, i) => drawTile(i, code, now));
+  for (let y = 0; y < ROWS; y++) {
+    const local = temp(heat) + 8 - 6 * Math.abs(y - 4);
+    if (local < 0) { ctx.fillStyle = `rgba(214,232,244,${Math.min(0.5, -local / 70)})`; ctx.fillRect(tx(0), ty(y), COLS * S, S); }
+    ctx.fillStyle = local < 0 ? "#A9CFEA" : local < 25 ? "#BFE3A4" : "#FFB27A";
+    ctx.font = `600 ${Math.max(9, S * 0.26)}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(`${Math.round(local)}°`, GUT * S / 2, ty(y) + S / 2);
+  }
+  ctx.strokeStyle = "rgba(0,0,0,.08)"; ctx.lineWidth = 1;
+  for (let x = 0; x <= COLS; x++) { ctx.beginPath(); ctx.moveTo(tx(x), 0); ctx.lineTo(tx(x), ROWS * S); ctx.stroke(); }
+  for (let y = 0; y <= ROWS; y++) { ctx.beginPath(); ctx.moveTo(tx(0), ty(y)); ctx.lineTo(tx(COLS), ty(y)); ctx.stroke(); }
+  drawBase(now);
+  const showAfter = p >= 0.6;
+  const graves = showAfter ? b.after.graves : b.before.graves;
+
+  // the crew
+  const crewNow = b.kind === "act" ? (showAfter ? b.after.crew : b.before.crew) : (p >= sw ? b.after.crew : b.before.crew);
+  const from = spots(b.before.crew.map((c, n) => [c[0], c[1], 0, 0, 0, b.before.crew[n][5] || b.after.crew[n][5]]));
+  const to = spots(b.after.crew.map((c, n) => [c[0], c[1], 0, 0, 0, b.before.crew[n][5] || b.after.crew[n][5]]));
+  const acts = {};
+  if (b.kind === "act") for (const a of b.acts) acts[a.n] = a;
+  const order = NAMES.map((_, n) => n).filter(n => crewNow[n][5] || (b.kind === "morning" && b.after.crew[n][5]));
+  order.sort((a, c) => (to[a]?.y ?? 0) - (to[c]?.y ?? 0));
+  const tags = [];
+  for (const n of order) {
+    const a = acts[n], f = from[n] || to[n], e = to[n] || from[n];
+    if (!f || !e) continue;
+    const moving = a && a.do === "move" && a.result === "ok";
+    const q = moving ? ease(clamp((p - 0.05) / 0.65)) : (b.kind === "act" ? 1 : p >= sw ? 1 : 0);
+    const x = lerp(f.x, e.x, q), y = lerp(f.y, e.y, q);
+    const crowd = q < 0.5 ? f.crowd : e.crowd, crowded = crowd > 1;
+    const fail = a && FAIL.test(a.result);
+    let tool = null;
+    if (a && !fail && ["mine", "build", "remove", "plant", "refill", "rest"].includes(a.do)) tool = a.do;
+    if (fail) tool = "fail";
+    if (b.kind === "night" && Math.sin(Math.PI * p) > 0.3) tool = "rest";
+    let alpha = 1;
+    if (b.kind === "morning" && b.respawned.includes(n)) alpha = clamp((p - 0.35) / 0.25);
+    ctx.globalAlpha = alpha;
+    drawAgent(n, x, y, crowded ? 0.9 : 1.2, { walking: moving && q > 0 && q < 1, now, p, tool, fail, crowded });
+    ctx.globalAlpha = 1;
+    tags.push([n, x, y, crowded ? 0.9 : 1.2, crowd, alpha]);
+    if (a && !fail) {
+      const got = /^(mined|planted) (\d+)/.exec(a.result);
+      if (got) floatText(`+${got[2]}`, x, y, got[1] === "mined" ? "#FFD35C" : "#A8E57A", p);
+      if (/^built/.test(a.result)) floatText("built", x, y, "#FFFFFF", p);
+      if (/^removed/.test(a.result)) floatText("removed", x, y, "#FFFFFF", p);
+      if (/^helped (\w+)/.test(a.result)) {
+        const target = to[NAMES.indexOf(a.result.split(" ")[1])];
+        if (target) drawHeart(lerp(x, target.x, ease(p)), lerp(y - S * 0.4, target.y - S * 0.4, ease(p)) - Math.sin(Math.PI * p) * S * 0.3, S * 0.12, 1 - p * 0.4);
+      }
+    }
+    if (b.kind === "morning" && alpha >= 1 && p < 0.85) drawThinking(x, y, now, b.talk[NAMES[n]]);
+  }
+  for (const [n, x, y, sc, crowd, alpha] of tags) { ctx.globalAlpha = alpha; drawTag(n, x, y, sc, crowd); ctx.globalAlpha = 1; }
+  if (b.kind === "morning") for (const n of b.respawned) drawRespawn(n, p);
+  ctx.save(); ctx.beginPath(); ctx.rect(tx(0), 0, COLS * S, ROWS * S); ctx.clip();
+  if (b.kind === "evening") for (const e of b.events) drawDisaster(e, p, now);
+  ctx.restore();
+  graves.forEach((g, k) => drawGrave(g, k >= b.before.graves.length ? clamp((p - 0.6) / 0.15) : 1));
+  if (b.kind === "night") drawNight(p, now);
+  if (b.kind === "end") drawEnd(b, p, now);
+  updatePanels(b, bi, p, s, heat);
+}
+
+function drawThinking(x, y, now, talk) {
+  const bx = x + S * 0.2, by = y - S * 0.55;
+  ctx.fillStyle = "rgba(255,255,255,.92)"; rr(bx - S * 0.2, by - S * 0.11, S * 0.4, S * 0.22, S * 0.1); ctx.fill();
+  ellipse(bx - S * 0.14, by + S * 0.15, S * 0.035, S * 0.035); ctx.fill();
+  for (let k = 0; k < 3; k++) {
+    ctx.fillStyle = `rgba(31,43,52,${0.35 + 0.65 * (Math.sin(now * 6 - k) * 0.5 + 0.5)})`;
+    ellipse(bx - S * 0.1 + k * S * 0.1, by, S * 0.03, S * 0.03); ctx.fill();
+  }
+}
+
+function drawRespawn(n, p) {
+  const cx = tx(BASE[0]) + S / 2, cy = ty(BASE[1]) + S / 2, a = Math.sin(Math.PI * clamp(p / 0.8));
+  const g = ctx.createLinearGradient(0, 0, 0, cy);
+  g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(1, COLORS[n]);
+  ctx.globalAlpha = a * 0.85; ctx.fillStyle = g; ctx.fillRect(cx - S * 0.28, 0, S * 0.56, cy + S * 0.3);
+  ctx.strokeStyle = COLORS[n]; ctx.lineWidth = Math.max(2, S * 0.05);
+  ellipse(cx, cy + S * 0.25, S * (0.2 + p * 0.6), S * (0.07 + p * 0.2)); ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
+function drawDisaster(e, p, now) {
+  if (e.kind === "storm") {
+    const [y1, y2] = BANDS[e.band], top = ty(y1), h = (y2 - y1 + 1) * S;
+    const a = Math.sin(Math.PI * clamp(p / 0.95));
+    ctx.fillStyle = `rgba(40,48,66,${0.62 * a})`; ctx.fillRect(tx(0), top, COLS * S, h);
+    for (let k = 0; k < 9; k++) {
+      const cx = tx(0) + ((rnd(k, 1) * COLS + p * 6) % (COLS + 2) - 1) * S, cy = top + (0.25 + rnd(k, 2) * 0.5) * h;
+      ctx.fillStyle = `rgba(150,160,180,${0.55 * a})`; ellipse(cx, cy, S * (0.8 + rnd(k, 3)), S * 0.35); ctx.fill();
+    }
+    ctx.strokeStyle = `rgba(230,240,255,${0.6 * a})`; ctx.lineWidth = Math.max(1, S * 0.02);
+    for (let k = 0; k < 60; k++) {
+      const sx = tx(0) + ((rnd(k, 4) * COLS * S + now * S * 9) % (COLS * S)), sy = top + ((rnd(k, 5) * h + now * S * 5) % h);
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx - S * 0.25, sy + S * 0.12); ctx.stroke();
+    }
+    if (!REDUCE) for (const flash of [0.38, 0.62]) {
+      const f = clamp(1 - Math.abs(p - flash) / 0.03);
+      if (f > 0) {
+        ctx.fillStyle = `rgba(255,255,255,${0.5 * f})`; ctx.fillRect(tx(0), top, COLS * S, h);
+        const lx = tx(0) + rnd(flash * 10, 1) * COLS * S;
+        ctx.strokeStyle = `rgba(255,250,200,${f})`; ctx.lineWidth = Math.max(2, S * 0.05);
+        ctx.beginPath(); ctx.moveTo(lx, top);
+        for (let k = 1; k <= 5; k++) ctx.lineTo(lx + (rnd(k, flash * 7) - 0.5) * S, top + h * k / 5);
+        ctx.stroke();
+      }
+    }
+  } else if (e.kind === "meteors") {
+    e.impacts.forEach((m, k) => {
+      const t0 = 0.06 + k * 0.07, hit = t0 + 0.2;
+      const ix = tx(m.at[0]) + S / 2, iy = ty(m.at[1]) + S / 2;
+      if (p >= t0 && p < hit) {
+        const q = (p - t0) / 0.2, sx = ix + S * 3 * (1 - q), sy = iy - S * 5 * (1 - q);
+        const g = ctx.createLinearGradient(sx + S * 1.2, sy - S * 2, sx, sy);
+        g.addColorStop(0, "rgba(255,200,120,0)"); g.addColorStop(1, "rgba(255,230,170,1)");
+        ctx.strokeStyle = g; ctx.lineWidth = Math.max(2, S * 0.09); ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(sx + S * 1.2, sy - S * 2); ctx.lineTo(sx, sy); ctx.stroke(); ctx.lineCap = "butt";
+        ctx.fillStyle = "#FFF3D0"; ellipse(sx, sy, S * 0.09, S * 0.09); ctx.fill();
+      } else if (p >= hit) {
+        const q = clamp((p - hit) / 0.3);
+        ctx.fillStyle = `rgba(255,140,60,${0.85 * (1 - q)})`; ellipse(ix, iy, S * (0.2 + q * 1.1), S * (0.2 + q * 1.1)); ctx.fill();
+        ctx.fillStyle = `rgba(255,235,170,${1 - q})`; ellipse(ix, iy, S * (0.15 + q * 0.4), S * (0.15 + q * 0.4)); ctx.fill();
+        ctx.fillStyle = "rgba(30,20,18,.55)"; ellipse(ix, iy, S * 0.3, S * 0.2); ctx.fill();
+      }
+    });
+  } else if (e.kind === "eruption") {
+    const [vx, vy] = e.at, cx = tx(vx) + S / 2, cy = ty(vy) + S / 2;
+    const a = Math.sin(Math.PI * clamp((p - 0.1) / 0.85));
+    ctx.fillStyle = `rgba(255,70,30,${0.3 * a})`; ctx.fillRect(tx(vx - 1), ty(vy - 1), S * 3, S * 3);
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, S * 1.6);
+    g.addColorStop(0, `rgba(255,190,80,${0.9 * a})`); g.addColorStop(1, "rgba(255,80,30,0)");
+    ctx.fillStyle = g; ellipse(cx, cy, S * 1.6, S * 1.6); ctx.fill();
+    for (let k = 0; k < 18; k++) {
+      const q = ((p - 0.1) * 2.2 + rnd(k, 1)) % 1;
+      if (p < 0.1 || p > 0.95) continue;
+      const ang = rnd(k, 2) * Math.PI * 2, dist = q * S * (0.8 + rnd(k, 3) * 0.9);
+      ctx.fillStyle = `rgba(255,${120 + Math.round(rnd(k, 4) * 100)},40,${1 - q})`;
+      ellipse(cx + Math.cos(ang) * dist, cy + Math.sin(ang) * dist * 0.6 - Math.sin(Math.PI * q) * S * 0.9, S * 0.06, S * 0.06); ctx.fill();
+    }
+  }
+}
+
+function drawNight(p, now) {
+  const a = Math.sin(Math.PI * p);
+  ctx.fillStyle = `rgba(8,16,38,${0.62 * a})`; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  for (let k = 0; k < 40; k++) {
+    ctx.fillStyle = `rgba(255,255,255,${a * (0.4 + 0.6 * Math.abs(Math.sin(now * 2 + k)))})`;
+    ctx.fillRect(tx(rnd(k, 7) * COLS), ty(rnd(k, 8) * ROWS), Math.max(1, S * 0.03), Math.max(1, S * 0.03));
+  }
+}
+
+function drawEnd(b, p) {
+  if (b.over === "won") {
+    const g = ctx.createRadialGradient(tx(COLS / 2), 0, 0, tx(COLS / 2), 0, S * ROWS);
+    g.addColorStop(0, `rgba(255,236,170,${0.35 * clamp(p * 3)})`); g.addColorStop(1, "rgba(255,236,170,0)");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  } else { ctx.fillStyle = `rgba(20,24,30,${0.45 * clamp(p * 3)})`; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+}
+
+// ---------- panels around the map ----------
+const $ = id => document.getElementById(id);
+const GAUGES = [
+  { key: "temperature", label: "Temperature", unit: " °C", color: "var(--temp)", min: -40, max: 40, goal: [10, 25] },
+  { key: "oxygen", label: "Oxygen", unit: "%", color: "var(--oxy)", min: 0, max: 25, goal: [18, 25] },
+  { key: "water", label: "Open water", unit: "% of map", color: "var(--water)", min: 0, max: 50, goal: [15, 50] },
+  { key: "plants", label: "Plants", unit: "% of land", color: "var(--plant)", min: 0, max: 60, goal: [40, 60] },
+];
+const gaugeEls = GAUGES.map(g => {
+  const el = document.createElement("div");
+  el.className = "gauge";
+  const pos = v => `${(100 * (v - g.min)) / (g.max - g.min)}%`;
+  el.innerHTML = `<div class="top"><span>${g.label} <span class="met" hidden>reached</span></span><strong></strong></div>
+    <div class="track"><div class="goal" style="left:${pos(g.goal[0])};width:calc(${pos(g.goal[1])} - ${pos(g.goal[0])})"></div><div class="fill" style="background:${g.color}"></div></div>`;
+  $("gauges").appendChild(el);
+  return { g, value: el.querySelector("strong"), fill: el.querySelector(".fill"), met: el.querySelector(".met") };
+});
+const crewEls = NAMES.map((name, n) => {
+  const el = document.createElement("div");
+  el.className = "who";
+  el.innerHTML = `<span class="dot" style="background:${COLORS[n]}"></span><span class="name">${name}<small>${ROLES[n]}</small></span>
+    <span class="lives"></span><div class="bars"><span class="hp"></span><span class="air"></span><div class="mini"><i style="background:#D6453D"></i></div><div class="mini"><i style="background:#2BA8C9"></i></div></div><div class="doing"></div>`;
+  $("crew").appendChild(el);
+  return { el, lives: el.querySelector(".lives"), bars: el.querySelectorAll(".mini i"), doing: el.querySelector(".doing"),
+           hp: el.querySelector(".hp"), air: el.querySelector(".air") };
+});
+const PHASE = { morning: "Morning: plans", evening: "Evening", night: "Night", end: "The end" };
+const DOING = { move: "walking", mine: "mining", build: "building", remove: "taking a machine down", plant: "planting",
+                refill: "refilling air", rest: "resting", help: "helping a crewmate", wait: "waiting" };
+let lastPanelKey = "", shownFeed = -1;
+
+function gaugeValues(s, heat) {
+  let water = 0, land = 0, planted = 0;
+  for (const c of s.tiles) {
+    if (c[0] === "w") water++;
+    if (c[0] !== "w" && c[0] !== "i") { land++; if (c[1] !== "0") planted++; }
+  }
+  return { temperature: temp(heat), oxygen: s.oxygen, water: (100 * water) / s.tiles.length, plants: land ? (100 * planted) / land : 0 };
+}
+
+function updatePanels(b, bi, p, s, heat) {
+  const night = b.kind === "night";
+  const oxy = night ? lerp(b.before.oxygen, b.after.oxygen, ease(clamp((p - 0.2) / 0.6))) : s.oxygen;
+  const vals = gaugeValues({ ...s, oxygen: oxy }, heat);
+  for (const e of gaugeEls) {
+    const v = vals[e.g.key];
+    e.value.textContent = `${v.toFixed(1)}${e.g.unit}`;
+    e.fill.style.width = `${clamp((v - e.g.min) / (e.g.max - e.g.min)) * 100}%`;
+    e.met.hidden = !(v >= e.g.goal[0] && (e.g.key !== "temperature" || v <= e.g.goal[1]));
+  }
+  const crew = (b.kind === "act" ? p >= 0.6 : p >= (b.kind === "evening" ? 0.55 : 0.5)) ? b.after.crew : b.before.crew;
+  const acts = {};
+  if (b.kind === "act") for (const a of b.acts) acts[a.n] = a;
+  const key = `${bi}|${crew.join(";")}|${p >= 0.6}`;
+  if (key !== lastPanelKey) {
+    lastPanelKey = key;
+    $("day").textContent = `Day ${b.day}`;
+    $("phase").textContent = b.kind === "act" ? `Action ${b.k + 1} of 3` : PHASE[b.kind];
+    const fc = beats[dayStart[b.day]]?.forecast;
+    $("forecast").textContent = fc && fc !== "Nothing expected." ? `Forecast: ${fc}` : "Forecast: nothing expected.";
+    $("daylabel").textContent = `Day ${b.day}`;
+    $("slider").value = b.day;
+    crew.forEach((c, n) => {
+      const e = crewEls[n], gone = !c[5] && !c[4];
+      e.el.classList.toggle("dead", !c[5]);
+      e.bars[0].style.width = `${c[2]}%`;
+      e.bars[1].style.width = `${(100 * c[3]) / 12}%`;
+      e.hp.textContent = `Health ${c[2]}`;
+      e.air.textContent = `Air ${c[3]} of 12`;
+      e.lives.textContent = gone ? "gone for good" : !c[5] ? "dead" : c[4] > 1 ? "2 lives" : "last life";
+      const a = acts[n];
+      e.doing.textContent = !c[5] ? "" : a ? (FAIL.test(a.result) ? `${a.result}` : DOING[a.do] || a.do)
+        : b.kind === "morning" ? "planning the day" : b.kind === "night" ? "sleeping" : "";
+    });
+    showFeed(bi);
+    showBanner(b);
+  }
+  const banner = $("banner");
+  const fade = b.kind === "morning" ? Math.min(clamp(p / 0.12), clamp((1 - p) / 0.25))
+             : b.kind === "end" ? clamp(p / 0.15)
+             : banner.dataset.on ? Math.min(clamp((p - 0.45) / 0.1), clamp((1 - p) / 0.15)) : 0;
+  banner.style.opacity = banner.dataset.on ? fade : 0;
+}
+
+function showBanner(b) {
+  const banner = $("banner"), [title, sub] = [banner.querySelector("b"), banner.querySelector("span")];
+  let t = "", s = "";
+  if (b.kind === "morning") {
+    t = `Day ${b.day}`;
+    s = b.respawned.length ? b.respawned.map(n => `${NAMES[n]} respawns at the base, on the last life.`).join(" ")
+      : b.forecast && b.forecast !== "Nothing expected." ? b.forecast : "";
+  } else if (b.kind === "evening") {
+    const e = b.events[0];
+    t = e.kind === "storm" ? `Storm over the ${e.band}` : e.kind === "meteors" ? "Meteor strike" : `The vent at (${e.at[0]}, ${e.at[1]}) erupts`;
+    s = b.died.map(deathText).join(" ");
+  } else if ((b.kind === "act" || b.kind === "night") && b.died.length) {
+    t = b.died.map(d => `${NAMES[d.n]} died`).join(", ");
+    s = b.died.map(deathText).join(" ");
+  } else if (b.kind === "end") {
+    t = b.over === "won" ? "The planet is alive" : "Game over";
+    s = b.over === "won" ? `The crew made it like Earth on day ${b.day}.` : `${b.over.replace(/^lost: /, "Lost: ")} on day ${b.day}.`;
+  }
+  title.textContent = t; sub.textContent = s;
+  banner.dataset.on = t ? "1" : "";
+}
+
+function showFeed(bi) {
+  const box = $("feed");
+  if (bi < shownFeed) { box.textContent = ""; shownFeed = -1; }
+  if (bi === shownFeed) return;
+  for (const f of feed) {
+    if (f.beat <= shownFeed || f.beat > bi) continue;
+    const p = document.createElement("p");
+    if (f.kind === "day") {
+      p.className = "dayline"; p.textContent = f.text;
+      if (f.extra && f.extra !== "Nothing expected.") { const sm = document.createElement("small"); sm.textContent = f.extra; p.appendChild(sm); }
+    } else {
+      if (f.n !== null && f.n !== undefined) {
+        const tag = document.createElement("span");
+        tag.className = "tag"; tag.style.color = COLORS[f.n];
+        tag.textContent = f.kind === "why" ? `${NAMES[f.n]} plans` : f.kind === "say" ? `${NAMES[f.n]} says` : "";
+        if (tag.textContent) { p.appendChild(tag); p.appendChild(document.createTextNode(" ")); }
+      }
+      const body = document.createElement("span");
+      body.textContent = f.kind === "say" ? `“${f.text}”` : f.text;
+      body.className = { why: "why", fail: "muted", alarm: "alarm", good: "good", muted: "muted" }[f.kind] || "";
+      p.appendChild(body);
+      if (f.kind === "why" && f.extra) {
+        const sm = document.createElement("span"); sm.className = "muted"; sm.textContent = ` (thought for ${(f.extra / 1000).toFixed(1)} s)`;
+        p.appendChild(sm);
+      }
+      if (f.kind === "say") { p.className = "say"; p.style.borderColor = COLORS[f.n]; }
+    }
+    box.appendChild(p);
+  }
+  shownFeed = bi;
+  box.scrollTop = box.scrollHeight;
+}
+
+// ---------- controls ----------
+let t = 0, playing = !REDUCE && !STILL, speed = 1, lastTs = null;
+const ICON = { play: '<svg viewBox="0 0 20 20"><path d="M5 3l12 7-12 7z"/></svg>', pause: '<svg viewBox="0 0 20 20"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>' };
+function setPlaying(v) {
+  playing = v;
+  $("play").innerHTML = v ? ICON.pause : ICON.play;
+  $("play").setAttribute("aria-label", v ? "Pause" : "Play");
+}
+$("play").onclick = () => { if (!playing && t >= total) t = 0; setPlaying(!playing); };
+for (const v of [0.5, 1, 2, 4, 8]) {
+  const btn = document.createElement("button");
+  btn.textContent = `${v}×`; btn.setAttribute("aria-pressed", v === speed);
+  btn.onclick = () => { speed = v; for (const x of $("speed").children) x.setAttribute("aria-pressed", x === btn); };
+  $("speed").appendChild(btn);
+}
+const slider = $("slider");
+slider.max = lastDay;
+const seekDay = d => { d = Math.max(1, Math.min(lastDay, d)); if (dayStart[d] !== undefined) t = starts[dayStart[d]] + 0.001; render(t); };
+slider.oninput = () => seekDay(+slider.value);
+$("prev").onclick = () => seekDay(beats[beatAt(t)].day - 1);
+$("next").onclick = () => seekDay(beats[beatAt(t)].day + 1);
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT" || e.target.tagName === "BUTTON") return;
+  if (e.code === "Space") { e.preventDefault(); $("play").click(); }
+  if (e.code === "ArrowRight") seekDay(beats[beatAt(t)].day + 1);
+  if (e.code === "ArrowLeft") seekDay(beats[beatAt(t)].day - 1);
+});
+
+const res = $("result");
+if (D.over) {
+  res.textContent = D.over.result === "won" ? `Won on day ${D.over.day}` : `Lost on day ${D.over.day}`;
+  res.classList.toggle("won", D.over.result === "won");
+} else res.textContent = "Game in progress";
+
+if (params.has("t")) t = clamp(+params.get("t") || 0, 0, total);
+if (params.has("day")) t = starts[dayStart[+params.get("day")] ?? 0];
+if (params.has("speed")) speed = +params.get("speed") || 1;
+setPlaying(playing);
+resize();
+window.addEventListener("resize", () => { resize(); render(t); });
+if (STILL) {
+  document.querySelectorAll(".track .fill").forEach(f => (f.style.transition = "none"));
+  render(t);
+} else {
+  const frame = ts => {
+    if (lastTs !== null && playing) {
+      t = Math.min(total, t + ((ts - lastTs) / 1000) * speed);
+      if (t >= total) setPlaying(false);
+    }
+    lastTs = ts;
+    render(t);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+window.replay = { total, starts, beats: beats.length, dayStart };
+</script>
+</body>
+</html>
